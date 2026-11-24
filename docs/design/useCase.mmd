@@ -1,0 +1,152 @@
+flowchart LR
+  %% ==================== STYLING ====================
+  classDef actor fill:#EFF6FF,stroke:#1D4ED8,stroke-width:2px,color:#0F172A,font-weight:bold;
+  classDef usecase fill:#1E293B,stroke:#0F172A,stroke-width:1.5px,color:#FFFFFF,font-size:12px;
+  classDef note fill:#FEF9C3,stroke:#CA8A04,stroke-width:1.5px,color:#422006,font-size:11px;
+  classDef boundary fill:#FFFFFF,stroke:#1E293B,stroke-width:2px,color:#0F172A;
+  classDef pkg fill:#F8FAFC,stroke:#334155,stroke-width:1px,color:#0F172A;
+
+  %% ==================== LEFT ACTORS ====================
+  subgraph LeftActors ["Primary Actors"]
+    direction TB
+    Customer["👤 Customer"]:::actor
+    Agent["👤 Agent"]:::actor
+    Support["👤 Support Employee"]:::actor
+    Admin["👤 Admin"]:::actor
+  end
+
+  %% ==================== SYSTEM BOUNDARY ====================
+  subgraph PayLink ["PayLink"]
+    direction LR
+
+    subgraph Col1 [" "]
+      direction TB
+      subgraph P1 ["Account & Wallet Management"]
+        direction TB
+        UC1(["Register Account"]):::usecase
+        UC2(["Upgrade Verification Level"]):::usecase
+        UC3(["View Wallet Balance & History"]):::usecase
+        UC4(["Top Up Wallet"]):::usecase
+        UC5(["Record & Compute Wallet Ledger"]):::usecase
+      end
+
+      subgraph P2 ["Biller Catalog & Inquiry"]
+        direction TB
+        UC7(["View Billers and Required Fields"]):::usecase
+        UC8(["Run Bill Inquiry"]):::usecase
+        UC6(["Manage Billers and Services"]):::usecase
+      end
+
+      subgraph P3 ["Support & Refunds"]
+        direction TB
+        UC14(["Search Payment History"]):::usecase
+        UC15(["Block / Unblock Account"]):::usecase
+        UC16(["Request Refund"]):::usecase
+        UC17(["Review Refund Request"]):::usecase
+      end
+    end
+
+    subgraph Col2 [" "]
+      direction TB
+      subgraph P4 ["Bill Payment & Lifecycle"]
+        direction TB
+        UC9(["Pay Bill From Wallet"]):::usecase
+        UC10(["Pay Bill on Behalf of Customer"]):::usecase
+        UC11(["Re-query Unknown Payment"]):::usecase
+        UC12(["Process Asynchronous Biller Callback"]):::usecase
+      end
+
+      subgraph P5 ["Notifications"]
+        direction TB
+        UC13(["Send Payment Notification"]):::usecase
+      end
+
+      subgraph P6 ["Administration & Compliance"]
+        direction TB
+        UC18(["Configure Fees and Limits"]):::usecase
+        UC19(["View Daily Totals Report"]):::usecase
+        UC20(["Generate Daily Reconciliation Report"]):::usecase
+        UC21(["Record Audit Log"]):::usecase
+      end
+
+    N1["<b>Lifecycle (FR-11):</b> Initiated → FundsHeld → SentToBiller → Completed / Failed / Unknown<br/><b>Additional:</b> Initiated → Rejected | Unknown → Completed / Failed | Failed → Refunded<br/><b>Daily Limits:</b> Basic = 5,000 EGP | Verified = 30,000 EGP (FR-1, FR-2, FR-18)"]:::note
+    end
+  end
+
+  %% ==================== RIGHT ACTORS ====================
+  subgraph RightActors ["External Systems"]
+    direction TB
+    Biller["⚙️ External Biller<br/>(ElectroCo, AquaCo,<br/>TopUpNet, NetCo)"]:::actor
+    NotifProvider["⚙️ Notification Provider<br/>(SMS, Email & Push Gateway)"]:::actor
+  end
+
+  %% ==================== PRIMARY ACTOR ASSOCIATIONS ====================
+  Customer --- UC1
+  Customer --- UC2
+  Customer --- UC3
+  Customer --- UC4
+  Customer --- UC7
+  Customer --- UC8
+  Customer --- UC9
+  Customer --- UC16
+  UC13 --> Customer
+
+  Agent --- UC4
+  Agent --- UC7
+  Agent --- UC8
+  Agent --- UC10
+
+  Support --- UC14
+  Support --- UC15
+  Support --- UC17
+
+  Admin --- UC6
+  Admin --- UC18
+  Admin --- UC19
+  Admin --- UC20
+
+  %% ==================== EXTERNAL SYSTEM ASSOCIATIONS ====================
+  UC8 --> Biller
+  UC9 --> Biller
+  UC10 --> Biller
+  UC11 --> Biller
+  Biller --> UC12
+  Biller --> UC20
+
+  UC13 --> NotifProvider
+
+  %% ==================== INCLUDE RELATIONSHIPS ====================
+  UC3 -.->|"«include»"| UC5
+  UC4 -.->|"«include»"| UC5
+  UC9 -.->|"«include»"| UC5
+  UC12 -.->|"«include»"| UC5
+  UC17 -.->|"«include»"| UC5
+
+  UC10 -.->|"«include»"| UC9
+
+  UC9 -.->|"«include»"| UC13
+  UC10 -.->|"«include»"| UC13
+
+  UC4 -.->|"«include»"| UC21
+  UC6 -.->|"«include»"| UC21
+  UC9 -.->|"«include»"| UC21
+  UC15 -.->|"«include»"| UC21
+  UC17 -.->|"«include»"| UC21
+  UC18 -.->|"«include»"| UC21
+
+  %% ==================== EXTEND RELATIONSHIPS ====================
+  UC2 -.->|"«extend»"| UC9
+  UC11 -.->|"«extend»"| UC9
+
+  %% ==================== SUBGRAPH STYLES ====================
+  style PayLink fill:#FFFFFF,stroke:#1E293B,stroke-width:2px
+  style Col1 fill:transparent,stroke:none
+  style Col2 fill:transparent,stroke:none
+  style LeftActors fill:transparent,stroke:none
+  style RightActors fill:transparent,stroke:none
+  style P1 fill:#F8FAFC,stroke:#334155
+  style P2 fill:#F8FAFC,stroke:#334155
+  style P3 fill:#F8FAFC,stroke:#334155
+  style P4 fill:#F8FAFC,stroke:#334155
+  style P5 fill:#F8FAFC,stroke:#334155
+  style P6 fill:#F8FAFC,stroke:#334155

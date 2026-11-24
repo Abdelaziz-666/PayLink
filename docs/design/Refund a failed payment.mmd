@@ -1,0 +1,125 @@
+sequenceDiagram
+    autonumber
+
+    box Presentation Layer
+        actor Customer
+        actor Support
+        participant UI as System / UI
+    end
+
+    box Application Layer
+        participant RS as RefundService
+    end
+
+    box Domain Layer
+        participant P as Payment
+        participant RR as RefundRequest
+        participant W as Wallet
+        participant LE as LedgerEntry
+    end
+
+    box Infrastructure Layer
+        participant PR as PaymentRepository
+        participant RFR as RefundRepository
+        participant WR as WalletRepository
+        participant ALR as AuditLogRepository
+        participant NS as NotificationService
+    end
+
+    %% ================= PHASE 1: CUSTOMER REQUESTS REFUND =================
+    Customer->>UI: Request refund (paymentReference, reason)
+    UI->>RS: submitRefundRequest(RefundCommand)
+    activate RS
+
+    RS->>PR: findByReference(paymentReference)
+    activate PR
+    PR-->>RS: payment
+    deactivate PR
+
+    RS->>P: isEligibleForRefund()
+    activate P
+    P-->>RS: eligibilityResult (status == COMPLETED)
+    deactivate P
+
+    alt Eligible & Owned by Customer & No Duplicate Refund
+        RS->>RR: create(payment.principalAmount, reason, PENDING)
+        activate RR
+        RR-->>RS: refundRequest (PENDING)
+        deactivate RR
+
+        RS->>RFR: save(refundRequest)
+        activate RFR
+        RFR-->>RS: Saved
+        deactivate RFR
+
+        RS-->>UI: Refund request submitted (PENDING)
+        UI-->>Customer: Display pending review confirmation
+
+    else Ineligible Status / Unauthorized / Duplicate Request
+        RS-->>UI: Reject refund request (reason)
+        UI-->>Customer: Display rejection error message
+    end
+
+    deactivate RS
+
+    %% ================= PHASE 2: SUPPORT REVIEWS REQUEST =================
+    Support->>UI: Review refund request (decision, reviewNotes)
+    UI->>RS: reviewRefundRequest(refundId, decision, reviewNotes)
+    activate RS
+
+    RS->>RFR: findById(refundId)
+    activate RFR
+    RFR-->>RS: refundRequest (PENDING)
+    deactivate RFR
+
+    alt Refund Approved by Support
+        RS->>RR: approve(reviewNotes)
+        activate RR
+        RR-->>RS: status = APPROVED, reviewedAt set
+        deactivate RR
+
+        RS->>W: credit(refundRequest.amount, REFUND_CREDIT, payment.reference, refundId)
+        activate W
+        W->>LE: create(REFUND_CREDIT, refundRequest.amount, reference)
+        activate LE
+        LE-->>W: refundEntry
+        deactivate LE
+        W-->>RS: customerWallet balance increased & refundEntry
+        deactivate W
+
+        opt Payment was Agent-Assisted (commissionAmount > 0)
+            RS->>W: debitCommission(agentCommissionWallet, reversedCommission, COMMISSION_REVERSAL, payment.reference)
+            activate W
+            W->>LE: create(COMMISSION_REVERSAL, reversedCommission, reference)
+            activate LE
+            LE-->>W: commissionReversalEntry
+            deactivate LE
+            W-->>RS: agentCommissionWallet updated
+            deactivate W
+        end
+
+        RS->>WR: save(wallets, ledgerEntries)
+        RS->>RFR: save(refundRequest)
+        RS->>ALR: save(auditLog - supportId, timestamp, reason)
+
+        RS->>NS: sendNotification(customer, REFUND_APPROVED)
+        RS-->>UI: Refund approved and wallet credited
+        UI-->>Support: Display approval confirmation
+
+    else Refund Rejected by Support
+        RS->>RR: reject(reviewNotes)
+        activate RR
+        RR-->>RS: status = REJECTED, reviewedAt set
+        deactivate RR
+
+        RS->>RFR: save(refundRequest)
+
+        RS->>NS: sendNotification(customer, REFUND_REJECTED)
+        RS-->>UI: Refund request rejected
+        UI-->>Support: Display rejection confirmation
+    end
+
+    deactivate RS
+
+    Note over W,LE: Default refund credits Bill Amount (principalAmount) only, service fee is non-refundable (A-21)
+    Note over P,RR: Original Payment remains in COMPLETED state, refund lifecycle is tracked in RefundRequest (A-19)
