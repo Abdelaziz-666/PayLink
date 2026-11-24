@@ -1,0 +1,172 @@
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant SystemUI as System / UI
+    participant PaymentService
+    participant PaymentRepository
+    participant Wallet
+    participant Payment
+    participant LedgerEntry
+    participant BillerGateway
+    participant Biller
+    participant NotificationService
+    participant AuditLogRepository
+
+    Customer->>SystemUI: Select bill and enter payment details
+    SystemUI->>SystemUI: Display bill summary (principal + fee)
+    Customer->>SystemUI: Confirm payment
+
+    SystemUI->>PaymentService: executePayment(PayBillCommand)
+    activate PaymentService
+
+    PaymentService->>PaymentRepository: findByIdempotencyKey(idempotencyKey)
+    activate PaymentRepository
+    PaymentRepository-->>PaymentService: null (new request)
+    deactivate PaymentRepository
+
+    PaymentService->>PaymentService: Validate user status, inputs & canSpendToday(dailyCommitted, totalAmount)
+
+    PaymentService->>Wallet: getAvailableBalance()
+    activate Wallet
+    Wallet-->>PaymentService: availableBalance
+    deactivate Wallet
+
+    alt Sufficient Balance (availableBalance >= totalAmount)
+        PaymentService->>Payment: create & transitionTo(INITIATED, "Payment initiated")
+        activate Payment
+        Payment-->>PaymentService: payment (INITIATED) + PaymentTransitionLog
+        deactivate Payment
+
+        PaymentService->>PaymentRepository: save(payment)
+        activate PaymentRepository
+        PaymentRepository-->>PaymentService: saved
+        deactivate PaymentRepository
+
+        PaymentService->>Wallet: placeHold(totalAmount, payment.reference)
+        activate Wallet
+        Wallet->>LedgerEntry: create(HOLD_PLACED, totalAmount, reference)
+        activate LedgerEntry
+        LedgerEntry-->>Wallet: holdPlacedEntry
+        deactivate LedgerEntry
+        Wallet-->>PaymentService: hold (ACTIVE) + holdPlacedEntry
+        deactivate Wallet
+
+        PaymentService->>Payment: transitionTo(FUNDS_HELD, "Funds reserved")
+        activate Payment
+        Payment-->>PaymentService: payment (FUNDS_HELD) + PaymentTransitionLog
+        deactivate Payment
+
+        PaymentService->>PaymentRepository: save(payment, wallet, hold, holdPlacedEntry)
+        activate PaymentRepository
+        PaymentRepository-->>PaymentService: saved
+        deactivate PaymentRepository
+
+        PaymentService->>AuditLogRepository: save(auditLog - HOLD_PLACED, customerId, timestamp, "Funds held")
+
+        PaymentService->>Payment: transitionTo(SENT_TO_BILLER, "Dispatching to biller")
+        activate Payment
+        Payment-->>PaymentService: payment (SENT_TO_BILLER) + PaymentTransitionLog
+        deactivate Payment
+
+        PaymentService->>PaymentRepository: save(payment)
+        activate PaymentRepository
+        PaymentRepository-->>PaymentService: saved
+        deactivate PaymentRepository
+
+        PaymentService->>BillerGateway: sendPaymentRequest(payment)
+        activate BillerGateway
+        BillerGateway->>Biller: Forward payment request
+        activate Biller
+
+        alt Biller Success
+            Biller-->>BillerGateway: Payment successful (billerTxId)
+            BillerGateway-->>PaymentService: Success response (billerTxId)
+
+            PaymentService->>Wallet: captureHold(hold, payment.reference)
+            activate Wallet
+            Wallet->>LedgerEntry: create(PAYMENT_DEBIT, totalAmount, reference)
+            activate LedgerEntry
+            LedgerEntry-->>Wallet: debitEntry
+            deactivate LedgerEntry
+            Wallet-->>PaymentService: hold CAPTURED & balances updated
+            deactivate Wallet
+
+            PaymentService->>Payment: transitionTo(COMPLETED, billerTxId)
+            activate Payment
+            Payment-->>PaymentService: payment (COMPLETED) + PaymentTransitionLog
+            deactivate Payment
+
+            PaymentService->>PaymentRepository: save(payment, wallet, hold, debitEntry)
+            activate PaymentRepository
+            PaymentRepository-->>PaymentService: saved
+            deactivate PaymentRepository
+
+            PaymentService->>AuditLogRepository: save(auditLog - PAYMENT_DEBIT, customerId, timestamp, "Payment completed")
+
+            PaymentService->>NotificationService: sendPaymentNotification(payment, COMPLETED)
+            PaymentService-->>SystemUI: Payment successful
+            SystemUI-->>Customer: Display success confirmation
+
+        else Biller Rejection / Failure
+            Biller-->>BillerGateway: Payment rejected or failed (reason)
+            BillerGateway-->>PaymentService: Failure response (reason)
+
+            PaymentService->>Payment: transitionTo(FAILED, reason)
+            activate Payment
+            Payment-->>PaymentService: payment (FAILED) + PaymentTransitionLog
+            deactivate Payment
+
+            PaymentService->>Wallet: releaseHold(hold, payment.reference)
+            activate Wallet
+            Wallet->>LedgerEntry: create(HOLD_RELEASED, totalAmount, reference)
+            activate LedgerEntry
+            LedgerEntry-->>Wallet: holdReleasedEntry
+            deactivate LedgerEntry
+            Wallet-->>PaymentService: hold RELEASED & availableBalance restored
+            deactivate Wallet
+
+            PaymentService->>Payment: transitionTo(REFUNDED, "Held funds released to wallet")
+            activate Payment
+            Payment-->>PaymentService: payment (REFUNDED) + PaymentTransitionLog
+            deactivate Payment
+
+            PaymentService->>PaymentRepository: save(payment, wallet, hold, holdReleasedEntry)
+            activate PaymentRepository
+            PaymentRepository-->>PaymentService: saved
+            deactivate PaymentRepository
+
+            PaymentService->>AuditLogRepository: save(auditLog - HOLD_RELEASED, customerId, timestamp, "Hold released on failure")
+
+            PaymentService->>NotificationService: sendPaymentNotification(payment, FAILED)
+            PaymentService-->>SystemUI: Payment failed, funds released
+            SystemUI-->>Customer: Display failure message
+
+        else Unknown Biller Outcome
+            Biller--xBillerGateway: Timeout or no response
+            BillerGateway-->>PaymentService: Uncertain response
+
+            PaymentService->>Payment: transitionTo(UNKNOWN, "Biller timeout")
+            activate Payment
+            Payment->>Payment: scheduleNextRetry()
+            Payment-->>PaymentService: payment (UNKNOWN) + PaymentTransitionLog
+            deactivate Payment
+
+            PaymentService->>PaymentRepository: save(payment)
+            activate PaymentRepository
+            PaymentRepository-->>PaymentService: saved
+            deactivate PaymentRepository
+
+            Note over Wallet: Hold remains ACTIVE until requery or daily reconciliation
+            PaymentService-->>SystemUI: Payment status unknown
+            SystemUI-->>Customer: Display verification-in-progress message
+        end
+        deactivate Biller
+        deactivate BillerGateway
+
+    else Insufficient Balance
+        PaymentService-->>SystemUI: Insufficient balance error
+        SystemUI-->>Customer: Display insufficient balance error
+        Note over Wallet: Balance unchanged, no hold or ledger entry created
+    end
+
+    deactivate PaymentService

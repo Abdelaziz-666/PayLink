@@ -1,0 +1,420 @@
+erDiagram
+    direction TB
+
+    %% ================= USERS AND PROFILES =================
+
+    USERS {
+        uuid user_id PK
+        varchar first_name
+        varchar last_name
+        varchar phone_number UK
+        varchar email UK
+        varchar password_hash
+        varchar role "CUSTOMER | AGENT | SUPPORT | ADMIN"
+        varchar account_status "ACTIVE | BLOCKED"
+        timestamp created_at
+    }
+
+    CUSTOMER_PROFILES {
+        uuid customer_id PK, FK
+        varchar verification_level "BASIC | VERIFIED"
+        decimal daily_limit_egp "5000.00 | 30000.00"
+        int limit_exceeded_count "Auto-upgrade when > 5"
+        timestamp verified_at "Nullable"
+    }
+
+    AGENT_PROFILES {
+        uuid agent_id PK, FK
+        varchar terminal_code UK
+        boolean is_active
+        timestamp registered_at
+    }
+
+    ACCOUNT_BLOCKS {
+        uuid block_id PK
+        uuid user_id FK
+        uuid blocked_by_user_id FK "Nullable (NULL for velocity rule)"
+        uuid unblocked_by_user_id FK "Nullable"
+        varchar trigger_type "VELOCITY_RULE | MANUAL_SUPPORT"
+        text reason
+        varchar status "ACTIVE | UNBLOCKED"
+        timestamp blocked_at
+        timestamp expires_at "Nullable"
+        timestamp unblocked_at "Nullable"
+    }
+
+    %% ================= WALLET, HOLDS AND LEDGER =================
+
+    WALLETS {
+        uuid wallet_id PK
+        uuid user_id FK "Nullable (NULL for PLATFORM_REVENUE)"
+        varchar wallet_type "CUSTOMER | AGENT_FLOAT | AGENT_COMMISSION | PLATFORM_REVENUE"
+        char currency "EGP"
+        decimal total_balance_egp
+        decimal held_balance_egp
+        varchar status "ACTIVE | FROZEN"
+        bigint version
+        timestamp created_at
+    }
+
+    HOLDS {
+        uuid hold_id PK
+        uuid wallet_id FK
+        decimal amount_egp
+        varchar status "ACTIVE | CAPTURED | RELEASED"
+        timestamp placed_at
+    }
+
+    LEDGER_ENTRIES {
+        uuid entry_id PK
+        uuid wallet_id FK
+        uuid payment_id FK "Nullable"
+        uuid top_up_id FK "Nullable"
+        uuid refund_id FK "Nullable"
+        varchar entry_type "TOPUP_CARD | TOPUP_AGENT_CASH | HOLD_PLACED | HOLD_RELEASED | PAYMENT_DEBIT | COMMISSION_CREDIT | COMMISSION_REVERSAL | FEE_CREDIT | REFUND_CREDIT"
+        decimal amount_egp
+        varchar reference
+        varchar idempotency_key "Nullable (Unique when not null)"
+        text description
+        timestamp occurred_at
+    }
+
+    TOP_UP_TRANSACTIONS {
+        uuid top_up_id PK
+        uuid wallet_id FK
+        uuid initiated_by_user_id FK
+        varchar funding_channel "BANK_CARD | BANK_TRANSFER | AGENT_CASH"
+        decimal amount_egp
+        varchar external_reference UK
+        varchar status "COMPLETED | FAILED"
+        timestamp created_at
+    }
+
+    %% ================= BILLER CATALOG & INQUIRY =================
+
+    BILLERS {
+        uuid biller_id PK
+        varchar biller_code UK "ELECTROCO | AQUACO | TOPUPNET | NETCO"
+        varchar name
+        varchar category "ELECTRICITY | WATER | MOBILE_TOPUP | INTERNET"
+        varchar protocol "REST_JSON | SOAP_XML | BATCH_CSV"
+        varchar response_mode "IMMEDIATE | ASYNCHRONOUS | BATCH"
+        boolean supports_async_callback
+        int timeout_seconds
+        int callback_deadline_minutes
+        boolean is_active
+    }
+
+    SERVICES {
+        uuid service_id PK
+        uuid biller_id FK
+        varchar service_code UK
+        varchar name
+        varchar fee_model_type "FIXED | PERCENTAGE_MIN | TIERED"
+        boolean supports_inquiry
+        decimal min_amount_egp
+        decimal max_amount_egp
+        decimal base_fee_value
+        decimal min_fee_egp
+        boolean is_active
+    }
+
+    FEE_TIERS {
+        uuid tier_id PK
+        uuid service_id FK
+        decimal up_to_amount_egp
+        decimal fee_amount_egp
+    }
+
+    SERVICE_INPUT_FIELDS {
+        uuid field_id PK
+        uuid service_id FK
+        varchar field_key
+        varchar label
+        varchar data_type "STRING | NUMERIC | PHONE"
+        varchar validation_regex "Nullable"
+        boolean is_required
+    }
+
+    BILL_INQUIRIES {
+        uuid inquiry_id PK
+        uuid service_id FK
+        uuid initiated_by_user_id FK
+        varchar biller_account_ref
+        jsonb input_payload
+        varchar biller_inquiry_ref "Nullable"
+        decimal due_amount_egp "Nullable"
+        varchar status "SUCCESS | FAILED"
+        timestamp created_at
+    }
+
+    %% ================= PROMOTIONS & LIMITS =================
+
+    PROMOTIONS {
+        uuid promotion_id PK
+        uuid biller_id FK
+        uuid service_id FK "Nullable"
+        uuid created_by_admin_id FK
+        varchar name
+        decimal discount_percentage
+        timestamp start_at
+        timestamp end_at
+        boolean is_active
+    }
+
+    SYSTEM_LIMIT_CONFIGS {
+        uuid config_id PK
+        varchar tier UK "BASIC | VERIFIED"
+        decimal min_payment_amount_egp
+        decimal max_single_payment_egp
+        decimal daily_payment_limit_egp
+        int velocity_max_attempts
+        int velocity_window_seconds
+        int temp_block_duration_minutes
+        decimal agent_commission_rate "0.4000"
+        varchar daily_limit_timezone "Africa/Cairo"
+        uuid updated_by_admin_id FK
+        timestamp updated_at
+    }
+
+    %% ================= PAYMENTS & LIFECYCLE =================
+
+    PAYMENTS {
+        uuid payment_id PK
+        varchar payment_reference UK
+        varchar idempotency_key UK
+        varchar request_hash
+        uuid customer_id FK "Nullable (NULL for unregistered walk-in)"
+        uuid initiated_by_user_id FK
+        uuid agent_id FK "Nullable (NULL for app payments)"
+        uuid funding_wallet_id FK "Nullable (NULL for cash-collected agent payment)"
+        uuid hold_id FK, UK "Nullable"
+        uuid biller_id FK
+        uuid service_id FK
+        uuid inquiry_id FK "Nullable"
+        uuid promotion_id FK "Nullable"
+        varchar channel "APP | AGENT_TERMINAL"
+        boolean is_cash_collected
+        varchar biller_account_ref
+        jsonb input_payload
+        decimal principal_amount_egp
+        decimal fee_amount_egp
+        decimal commission_amount_egp
+        decimal total_amount_egp
+        varchar state "INITIATED | FUNDS_HELD | REJECTED | SENT_TO_BILLER | COMPLETED | FAILED | UNKNOWN | REFUNDED"
+        varchar biller_tx_ref "Nullable"
+        text failure_reason "Nullable"
+        int retry_count
+        timestamp next_retry_at "Nullable"
+        timestamp callback_deadline "Nullable"
+        bigint version
+        timestamp occurred_at
+        timestamp updated_at
+    }
+
+    PAYMENT_STATE_HISTORY {
+        uuid history_id PK
+        uuid payment_id FK
+        varchar previous_state "Nullable"
+        varchar new_state
+        text reason
+        timestamp changed_at
+    }
+
+    BILLER_INTERACTIONS {
+        uuid interaction_id PK
+        uuid payment_id FK
+        int attempt_number
+        varchar interaction_type "INITIAL_DISPATCH | UNKNOWN_REQUERY"
+        varchar request_reference UK
+        varchar response_code "Nullable"
+        text response_message "Nullable"
+        varchar external_reference "Nullable"
+        varchar outcome "SUCCESS | FAILURE | TIMEOUT | UNKNOWN"
+        timestamp sent_at
+        timestamp responded_at "Nullable"
+    }
+
+    BILLER_CALLBACKS {
+        uuid callback_id PK
+        uuid payment_id FK "Nullable for unmatched callbacks"
+        uuid biller_id FK
+        varchar payment_reference
+        varchar external_event_id UK
+        varchar payload_hash
+        jsonb raw_payload
+        varchar status "RECEIVED | PROCESSED | DUPLICATE | FAILED"
+        timestamp received_at
+        timestamp processed_at "Nullable"
+    }
+
+    %% ================= REFUNDS =================
+
+    REFUND_REQUESTS {
+        uuid refund_id PK
+        uuid payment_id FK
+        uuid requested_by_user_id FK
+        uuid reviewed_by_support_id FK "Nullable"
+        decimal refund_amount_egp
+        decimal reversed_commission_egp
+        varchar status "PENDING | APPROVED | REJECTED"
+        text reason
+        text review_note "Nullable"
+        timestamp created_at
+        timestamp reviewed_at "Nullable"
+    }
+
+    %% ================= NOTIFICATIONS =================
+
+    NOTIFICATION_TEMPLATES {
+        uuid template_id PK
+        varchar channel "SMS | EMAIL | PUSH"
+        varchar event_type "PAYMENT_COMPLETED | PAYMENT_FAILED | UNREAD_ALERT"
+        text message_template
+        boolean is_active
+    }
+
+    NOTIFICATIONS {
+        uuid notification_id PK
+        uuid payment_id FK
+        uuid user_id FK "Nullable (NULL for unregistered customer)"
+        uuid template_id FK
+        varchar channel "SMS | EMAIL | PUSH"
+        varchar recipient_contact "Nullable"
+        text message_body
+        varchar delivery_status "PENDING | SENT | FAILED | UNDELIVERED"
+        int attempt_count "Max 3 retries for SMS"
+        boolean in_recovery_queue
+        timestamp created_at
+        timestamp last_attempt_at "Nullable"
+        timestamp next_retry_at "Nullable"
+        timestamp sent_at "Nullable"
+        text failure_reason "Nullable"
+    }
+
+    %% ================= RECONCILIATION =================
+
+    SETTLEMENT_FILES {
+        uuid file_id PK
+        uuid biller_id FK
+        varchar file_name UK
+        date settlement_date
+        int record_count
+        decimal total_amount_egp
+        boolean is_complete
+        timestamp received_at
+    }
+
+    RECONCILIATION_REPORTS {
+        uuid report_id PK
+        uuid file_id FK, UK
+        uuid biller_id FK
+        uuid generated_by_admin_id FK "Nullable"
+        date settlement_date
+        int file_record_count
+        decimal file_total_amount_egp
+        int paylink_record_count
+        decimal paylink_total_amount_egp
+        int matched_count
+        int mismatched_count
+        int resolved_unknown_count
+        varchar status "BALANCED | DISCREPANCY_FOUND"
+        timestamp generated_at
+    }
+
+    RECONCILIATION_ITEMS {
+        uuid item_id PK
+        uuid report_id FK
+        uuid payment_id FK "Nullable"
+        varchar external_reference
+        varchar discrepancy_type "MISSING_IN_BILLER | MISSING_IN_PAYLINK | AMOUNT_MISMATCH | STATUS_MISMATCH"
+        decimal file_amount_egp "Nullable"
+        decimal system_amount_egp "Nullable"
+        varchar status "MATCHED | MISMATCHED | PENDING_REVIEW | RESOLVED"
+        text difference_reason "Nullable"
+        timestamp resolved_at "Nullable"
+    }
+
+    %% ================= AUDIT =================
+
+    AUDIT_LOGS {
+        uuid audit_id PK
+        uuid actor_user_id FK "Nullable (NULL for system jobs)"
+        uuid ledger_entry_id FK "Nullable"
+        varchar actor_type "USER | SYSTEM"
+        varchar action_type
+        varchar entity_type
+        uuid entity_id
+        decimal amount_egp "Nullable"
+        jsonb old_value "Nullable"
+        jsonb new_value "Nullable"
+        text reason "Nullable"
+        timestamp created_at
+    }
+
+    %% ================= RELATIONSHIPS =================
+
+    %% Users, Profiles & Security
+    USERS ||--o| CUSTOMER_PROFILES : "has customer profile"
+    USERS ||--o| AGENT_PROFILES : "has agent profile"
+    USERS ||--o{ WALLETS : "owns"
+    USERS ||--o{ ACCOUNT_BLOCKS : "subject to"
+    USERS o|--o{ ACCOUNT_BLOCKS : "blocks or unblocks"
+    USERS ||--o{ TOP_UP_TRANSACTIONS : "initiates"
+    USERS ||--o{ BILL_INQUIRIES : "requests"
+    USERS ||--o{ PAYMENTS : "initiates"
+    USERS ||--o{ REFUND_REQUESTS : "requests"
+    USERS o|--o{ REFUND_REQUESTS : "reviews"
+    USERS o|--o{ NOTIFICATIONS : "receives"
+    USERS ||--o{ PROMOTIONS : "creates"
+    USERS ||--o{ SYSTEM_LIMIT_CONFIGS : "updates"
+    USERS o|--o{ RECONCILIATION_REPORTS : "generates"
+    USERS o|--o{ AUDIT_LOGS : "performs"
+
+    %% Wallet, Holds & Ledger
+    WALLETS ||--o{ HOLDS : "locks"
+    WALLETS ||--o{ LEDGER_ENTRIES : "records"
+    WALLETS o|--o{ PAYMENTS : "funds"
+    WALLETS ||--o{ TOP_UP_TRANSACTIONS : "receives"
+    HOLDS |o--o| PAYMENTS : "reserves"
+
+    %% Billers, Services & Inquiries
+    BILLERS ||--|{ SERVICES : "offers"
+    BILLERS ||--o{ PAYMENTS : "processes"
+    BILLERS ||--o{ PROMOTIONS : "eligible for"
+    BILLERS ||--o{ BILLER_CALLBACKS : "sends"
+    BILLERS ||--o{ SETTLEMENT_FILES : "provides"
+    BILLERS ||--o{ RECONCILIATION_REPORTS : "reconciled in"
+
+    SERVICES ||--o{ FEE_TIERS : "defines tiers"
+    SERVICES ||--|{ SERVICE_INPUT_FIELDS : "defines"
+    SERVICES ||--o{ BILL_INQUIRIES : "queried in"
+    SERVICES ||--o{ PAYMENTS : "paid via"
+    SERVICES o|--o{ PROMOTIONS : "applies to"
+
+    %% Payments & Lifecycle
+    CUSTOMER_PROFILES o|--o{ PAYMENTS : "pays (optional)"
+    AGENT_PROFILES o|--o{ PAYMENTS : "assists (optional)"
+    BILL_INQUIRIES o|--o| PAYMENTS : "precedes"
+    PROMOTIONS o|--o{ PAYMENTS : "waives fee on"
+
+    PAYMENTS ||--|{ PAYMENT_STATE_HISTORY : "tracks transitions"
+    PAYMENTS ||--|{ BILLER_INTERACTIONS : "dispatches and requeries"
+    PAYMENTS o|--o{ BILLER_CALLBACKS : "updated by"
+    PAYMENTS o|--o{ LEDGER_ENTRIES : "posts entries"
+    PAYMENTS ||--o{ REFUND_REQUESTS : "requested for"
+    PAYMENTS ||--o{ NOTIFICATIONS : "triggers"
+    PAYMENTS o|--o{ RECONCILIATION_ITEMS : "checked in"
+
+    TOP_UP_TRANSACTIONS o|--o{ LEDGER_ENTRIES : "posts credit"
+    REFUND_REQUESTS o|--o{ LEDGER_ENTRIES : "posts credit"
+
+    %% Notifications
+    NOTIFICATION_TEMPLATES ||--o{ NOTIFICATIONS : "formats"
+
+    %% Reconciliation
+    SETTLEMENT_FILES ||--|| RECONCILIATION_REPORTS : "produces"
+    RECONCILIATION_REPORTS ||--|{ RECONCILIATION_ITEMS : "contains"
+
+    %% Audit
+    LEDGER_ENTRIES o|--o| AUDIT_LOGS : "audited by"
