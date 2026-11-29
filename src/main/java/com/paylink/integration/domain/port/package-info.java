@@ -1,5 +1,5 @@
 /**
- * BillerGateway و BillerAdapter (العقد الداخلي الموحد بـ EGP)
+ * BillerGateway و BillerAdapter
  */
 package com.paylink.integration.domain.port;
 
