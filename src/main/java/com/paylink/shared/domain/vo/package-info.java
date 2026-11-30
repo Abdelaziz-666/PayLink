@@ -1,5 +1,5 @@
 /**
- * Value Objects مشتركة مثل Money (BigDecimal + EGP + ROUND_HALF_UP)
+ * Value Objects
  */
 package com.paylink.shared.domain.vo;
 
