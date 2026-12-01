@@ -95,4 +95,20 @@ class AccountVerificationDomainTest {
         assertFalse(user.isBlocked());
         assertEquals(AccountStatus.ACTIVE, user.getAccountStatus());
     }
+    @Test
+    void shouldEnforceDailySpendingLimitAndManageAgentProfileState() {
+        CustomerProfile profile = CustomerProfile.createBasic(UUID.randomUUID());
+
+        assertTrue(profile.canSpendToday(Money.ofEgp("4000.00"), Money.ofEgp("1000.00")));
+        assertFalse(profile.canSpendToday(Money.ofEgp("4000.00"), Money.ofEgp("1000.01")));
+
+        var agent = new com.paylink.account.domain.model.AgentProfile(
+                UUID.randomUUID(), "TERM-CAIRO-01", true, Instant.now()
+        );
+        assertTrue(agent.isActive());
+        agent.deactivate();
+        assertFalse(agent.isActive());
+        agent.activate();
+        assertTrue(agent.isActive());
+    }
 }

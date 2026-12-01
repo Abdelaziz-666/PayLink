@@ -47,6 +47,16 @@ public class CustomerProfile {
         );
     }
 
+    public boolean canSpendToday(Money dailyCommitted, Money requestedAmount) {
+        Objects.requireNonNull(dailyCommitted, "dailyCommitted cannot be null");
+        Objects.requireNonNull(requestedAmount, "requestedAmount cannot be null");
+        if (!requestedAmount.isPositive()) {
+            throw new IllegalArgumentException("requestedAmount must be positive");
+        }
+        Money projectedTotal = dailyCommitted.add(requestedAmount);
+        return !projectedTotal.isGreaterThan(this.dailyLimit);
+    }
+
     public void recordLimitExceeded() {
         this.limitExceededCount++;
     }
