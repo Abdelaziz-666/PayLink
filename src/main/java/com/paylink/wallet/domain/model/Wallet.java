@@ -84,18 +84,9 @@ public class Wallet {
         assertActive();
         assertPositive(amount);
         this.totalBalance = this.totalBalance.add(amount);
-        return new LedgerEntry(
-                UUID.randomUUID(),
-                this.walletId,
-                paymentId,
-                topUpId,
-                refundId,
-                entryType,
-                amount,
-                reference,
-                idempotencyKey,
-                description,
-                occurredAt
+        return LedgerEntry.record(
+                this.walletId, paymentId, topUpId, refundId,
+                entryType, amount, reference, idempotencyKey, description, occurredAt
         );
     }
 
@@ -114,18 +105,9 @@ public class Wallet {
             throw new IllegalStateException("Insufficient available balance for debit");
         }
         this.totalBalance = this.totalBalance.subtract(amount);
-        return new LedgerEntry(
-                UUID.randomUUID(),
-                this.walletId,
-                paymentId,
-                null,
-                refundId,
-                entryType,
-                amount,
-                reference,
-                null,
-                description,
-                occurredAt
+        return LedgerEntry.record(
+                this.walletId, paymentId, null, refundId,
+                entryType, amount, reference, null, description, occurredAt
         );
     }
 
@@ -138,27 +120,16 @@ public class Wallet {
 
         this.heldBalance = this.heldBalance.add(amount);
         Hold hold = Hold.place(this.walletId, amount, occurredAt);
-        LedgerEntry entry = new LedgerEntry(
-                UUID.randomUUID(),
-                this.walletId,
-                null,
-                null,
-                null,
-                LedgerEntryType.HOLD_PLACED,
-                amount,
-                reference,
-                idempotencyKey,
-                "Hold placed for payment " + reference,
-                occurredAt
+        LedgerEntry entry = LedgerEntry.record(
+                this.walletId, null, null, null,
+                LedgerEntryType.HOLD_PLACED, amount, reference, idempotencyKey,
+                "Hold placed for payment " + reference, occurredAt
         );
         return new HoldPlacement(hold, entry);
     }
 
     public LedgerEntry captureHold(Hold hold, UUID paymentId, String reference, Instant occurredAt) {
-        Objects.requireNonNull(hold, "hold cannot be null");
-        if (!hold.getWalletId().equals(this.walletId)) {
-            throw new IllegalArgumentException("Hold does not belong to this wallet");
-        }
+        requireOwnedHold(hold);
         Money amount = hold.getAmount();
         if (this.heldBalance.isLessThan(amount) || this.totalBalance.isLessThan(amount)) {
             throw new IllegalStateException("Inconsistent wallet balance during hold capture");
@@ -168,26 +139,15 @@ public class Wallet {
         this.heldBalance = this.heldBalance.subtract(amount);
         this.totalBalance = this.totalBalance.subtract(amount);
 
-        return new LedgerEntry(
-                UUID.randomUUID(),
-                this.walletId,
-                paymentId,
-                null,
-                null,
-                LedgerEntryType.PAYMENT_DEBIT,
-                amount,
-                reference,
-                null,
-                "Captured held funds for payment " + reference,
-                occurredAt
+        return LedgerEntry.record(
+                this.walletId, paymentId, null, null,
+                LedgerEntryType.PAYMENT_DEBIT, amount, reference, null,
+                "Captured held funds for payment " + reference, occurredAt
         );
     }
 
     public LedgerEntry releaseHold(Hold hold, UUID paymentId, String reference, Instant occurredAt) {
-        Objects.requireNonNull(hold, "hold cannot be null");
-        if (!hold.getWalletId().equals(this.walletId)) {
-            throw new IllegalArgumentException("Hold does not belong to this wallet");
-        }
+        requireOwnedHold(hold);
         Money amount = hold.getAmount();
         if (this.heldBalance.isLessThan(amount)) {
             throw new IllegalStateException("Inconsistent held balance during hold release");
@@ -196,19 +156,18 @@ public class Wallet {
         hold.release();
         this.heldBalance = this.heldBalance.subtract(amount);
 
-        return new LedgerEntry(
-                UUID.randomUUID(),
-                this.walletId,
-                paymentId,
-                null,
-                null,
-                LedgerEntryType.HOLD_RELEASED,
-                amount,
-                reference,
-                null,
-                "Released held funds for payment " + reference,
-                occurredAt
+        return LedgerEntry.record(
+                this.walletId, paymentId, null, null,
+                LedgerEntryType.HOLD_RELEASED, amount, reference, null,
+                "Released held funds for payment " + reference, occurredAt
         );
+    }
+
+    private void requireOwnedHold(Hold hold) {
+        Objects.requireNonNull(hold, "hold cannot be null");
+        if (!hold.getWalletId().equals(this.walletId)) {
+            throw new IllegalArgumentException("Hold does not belong to this wallet");
+        }
     }
 
     private void assertActive() {

@@ -36,8 +36,7 @@ class WalletLedgerDomainTest {
                 null,
                 UUID.randomUUID(),
                 null,
-                Instant.now()
-        );
+                Instant.now());
 
         assertEquals(Money.ofEgp("200.00"), wallet.getTotalBalance());
         assertEquals(Money.zero(), wallet.getHeldBalance());
@@ -58,15 +57,13 @@ class WalletLedgerDomainTest {
                 null,
                 UUID.randomUUID(),
                 null,
-                Instant.now()
-        );
+                Instant.now());
 
         Wallet.HoldPlacement placement = wallet.placeHold(
                 Money.ofEgp("60.00"),
                 "PAY-001",
                 "idem-hold-1",
-                Instant.now()
-        );
+                Instant.now());
 
         Hold hold = placement.hold();
         LedgerEntry holdEntry = placement.ledgerEntry();
@@ -76,10 +73,10 @@ class WalletLedgerDomainTest {
         assertEquals(Money.ofEgp("60.00"), wallet.getHeldBalance());
         assertEquals(Money.ofEgp("40.00"), wallet.getAvailableBalance());
 
-        // Second concurrent/competing hold of 60 EGP must fail because available is 40 EGP
-        assertThrows(IllegalStateException.class, () ->
-                wallet.placeHold(Money.ofEgp("60.00"), "PAY-002", "idem-hold-2", Instant.now())
-        );
+        // Second concurrent/competing hold of 60 EGP must fail because available is 40
+        // EGP
+        assertThrows(IllegalStateException.class,
+                () -> wallet.placeHold(Money.ofEgp("60.00"), "PAY-002", "idem-hold-2", Instant.now()));
 
         // Verify ledger reconciliation matches wallet state
         List<LedgerEntry> entries = List.of(credit, holdEntry);
@@ -94,11 +91,9 @@ class WalletLedgerDomainTest {
         Wallet wallet = Wallet.createNew(UUID.randomUUID(), UUID.randomUUID(), WalletType.CUSTOMER);
         LedgerEntry credit = wallet.credit(
                 Money.ofEgp("100.00"), LedgerEntryType.TOPUP_CARD, "TOPUP-003", null,
-                "Top-up", null, UUID.randomUUID(), null, Instant.now()
-        );
+                "Top-up", null, UUID.randomUUID(), null, Instant.now());
         Wallet.HoldPlacement placement = wallet.placeHold(
-                Money.ofEgp("62.50"), "PAY-003", "idem-hold-3", Instant.now()
-        );
+                Money.ofEgp("62.50"), "PAY-003", "idem-hold-3", Instant.now());
 
         LedgerEntry debit = wallet.captureHold(placement.hold(), UUID.randomUUID(), "PAY-003", Instant.now());
 
@@ -116,11 +111,9 @@ class WalletLedgerDomainTest {
         Wallet wallet = Wallet.createNew(UUID.randomUUID(), UUID.randomUUID(), WalletType.CUSTOMER);
         LedgerEntry credit = wallet.credit(
                 Money.ofEgp("100.00"), LedgerEntryType.TOPUP_CARD, "TOPUP-004", null,
-                "Top-up", null, UUID.randomUUID(), null, Instant.now()
-        );
+                "Top-up", null, UUID.randomUUID(), null, Instant.now());
         Wallet.HoldPlacement placement = wallet.placeHold(
-                Money.ofEgp("62.50"), "PAY-004", "idem-hold-4", Instant.now()
-        );
+                Money.ofEgp("62.50"), "PAY-004", "idem-hold-4", Instant.now());
 
         LedgerEntry release = wallet.releaseHold(placement.hold(), UUID.randomUUID(), "PAY-004", Instant.now());
 
@@ -138,14 +131,26 @@ class WalletLedgerDomainTest {
         Wallet commissionWallet = Wallet.createNew(UUID.randomUUID(), UUID.randomUUID(), WalletType.AGENT_COMMISSION);
         LedgerEntry earned = commissionWallet.credit(
                 Money.ofEgp("1.00"), LedgerEntryType.COMMISSION_CREDIT, "PAY-005", null,
-                "40% commission", UUID.randomUUID(), null, null, Instant.now()
-        );
+                "40% commission", UUID.randomUUID(), null, null, Instant.now());
         LedgerEntry reversed = commissionWallet.debit(
                 Money.ofEgp("1.00"), LedgerEntryType.COMMISSION_REVERSAL, "PAY-005",
-                "Commission reversal on refund", UUID.randomUUID(), UUID.randomUUID(), Instant.now()
-        );
+                "Commission reversal on refund", UUID.randomUUID(), UUID.randomUUID(), Instant.now());
 
         assertEquals(Money.zero(), commissionWallet.getTotalBalance());
         assertTrue(calculator.matchesWallet(commissionWallet, List.of(earned, reversed)));
+    }
+
+    @Test
+    void shouldRejectOperationsOnFrozenWalletOrMismatchedHold() {
+        Wallet frozenWallet = new Wallet(
+                UUID.randomUUID(), UUID.randomUUID(), WalletType.CUSTOMER, "EGP",
+                Money.ofEgp("100.00"), Money.zero(), WalletStatus.FROZEN, 0L, Instant.now());
+        assertThrows(IllegalStateException.class,
+                () -> frozenWallet.placeHold(Money.ofEgp("10.00"), "PAY-FROZEN", null, Instant.now()));
+
+        Wallet otherWallet = Wallet.createNew(UUID.randomUUID(), UUID.randomUUID(), WalletType.CUSTOMER);
+        Hold foreignHold = Hold.place(UUID.randomUUID(), Money.ofEgp("10.00"), Instant.now());
+        assertThrows(IllegalArgumentException.class,
+                () -> otherWallet.releaseHold(foreignHold, UUID.randomUUID(), "PAY-FOREIGN", Instant.now()));
     }
 }

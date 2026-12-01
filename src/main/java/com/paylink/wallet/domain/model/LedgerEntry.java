@@ -32,4 +32,31 @@ public record LedgerEntry(
             throw new IllegalArgumentException("Ledger entry amount must be positive");
         }
     }
+
+    public static LedgerEntry record(
+            UUID walletId,
+            UUID paymentId,
+            UUID topUpId,
+            UUID refundId,
+            LedgerEntryType entryType,
+            Money amount,
+            String reference,
+            String idempotencyKey,
+            String description,
+            Instant occurredAt
+    ) {
+        return new LedgerEntry(
+                UUID.randomUUID(),
+                walletId,
+                paymentId,
+                topUpId,
+                refundId,
+                entryType,
+                amount,
+                reference,
+                idempotencyKey,
+                description,
+                occurredAt
+        );
+    }
 }
