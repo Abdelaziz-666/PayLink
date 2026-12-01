@@ -1,0 +1,100 @@
+package com.paylink.unit.wallet;
+
+import com.paylink.shared.domain.enums.SharedEnums.PaymentStatus;
+import com.paylink.shared.domain.vo.Money;
+import com.paylink.shared.ports.PaymentLookupPort.PaymentSummary;
+import com.paylink.wallet.domain.enums.RefundStatus;
+import com.paylink.wallet.domain.model.RefundRequest;
+import com.paylink.wallet.domain.service.RefundPolicyService;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class RefundDomainTest {
+
+    private final RefundPolicyService refundPolicy = new RefundPolicyService();
+
+    @Test
+    void shouldCreatePendingRefundForPrincipalOnlyWhenPaymentCompleted() {
+        UUID customerId = UUID.randomUUID();
+        UUID agentId = UUID.randomUUID();
+        PaymentSummary payment = new PaymentSummary(
+                UUID.randomUUID(),
+                "PAY-2026-100",
+                customerId,
+                agentId,
+                PaymentStatus.COMPLETED,
+                Money.ofEgp("150.00"),
+                Money.ofEgp("1.00")
+        );
+
+        RefundRequest request = refundPolicy.createRefundRequest(
+                payment,
+                customerId,
+                false,
+                "Wrong meter number entered",
+                Instant.now()
+        );
+
+        assertEquals(RefundStatus.PENDING, request.getStatus());
+        assertEquals(Money.ofEgp("150.00"), request.getRefundAmount());
+        assertEquals(Money.ofEgp("1.00"), request.getReversedCommission());
+        assertTrue(request.hasCommissionToReverse());
+    }
+
+    @Test
+    void shouldRejectRefundCreationForNonCompletedOrUnauthorizedOrDuplicateRequest() {
+        UUID customerId = UUID.randomUUID();
+        PaymentSummary failedPayment = new PaymentSummary(
+                UUID.randomUUID(), "PAY-2026-101", customerId, null,
+                PaymentStatus.FAILED, Money.ofEgp("100.00"), Money.zero()
+        );
+
+        // Non-COMPLETED status must fail
+        assertThrows(IllegalStateException.class, () ->
+                refundPolicy.createRefundRequest(failedPayment, customerId, false, "Reason", Instant.now())
+        );
+
+        PaymentSummary completedPayment = new PaymentSummary(
+                UUID.randomUUID(), "PAY-2026-102", customerId, null,
+                PaymentStatus.COMPLETED, Money.ofEgp("100.00"), Money.zero()
+        );
+
+        // Different customer requesting refund must fail
+        assertThrows(IllegalArgumentException.class, () ->
+                refundPolicy.createRefundRequest(completedPayment, UUID.randomUUID(), false, "Reason", Instant.now())
+        );
+
+        // Duplicate refund request must fail
+        assertThrows(IllegalStateException.class, () ->
+                refundPolicy.createRefundRequest(completedPayment, customerId, true, "Reason", Instant.now())
+        );
+    }
+
+    @Test
+    void shouldApproveAndRejectPendingRefundRequestOnlyOnce() {
+        UUID customerId = UUID.randomUUID();
+        UUID supportId = UUID.randomUUID();
+        PaymentSummary payment = new PaymentSummary(
+                UUID.randomUUID(), "PAY-2026-103", customerId, null,
+                PaymentStatus.COMPLETED, Money.ofEgp("80.00"), Money.zero()
+        );
+
+        RefundRequest request = refundPolicy.createRefundRequest(
+                payment, customerId, false, "Duplicate bill payment", Instant.now()
+        );
+
+        request.approve(supportId, "Verified with biller", Instant.now());
+        assertEquals(RefundStatus.APPROVED, request.getStatus());
+        assertEquals(supportId, request.getReviewedBySupportId());
+        assertNotNull(request.getReviewedAt());
+
+        // Reviewing an already approved request must fail
+        assertThrows(IllegalStateException.class, () ->
+                request.reject(supportId, "Late rejection", Instant.now())
+        );
+    }
+}
