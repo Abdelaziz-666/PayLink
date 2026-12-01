@@ -97,4 +97,28 @@ class RefundDomainTest {
                 request.reject(supportId, "Late rejection", Instant.now())
         );
     }
+    @Test
+    void shouldRejectDirectCustomerRefundWithoutCommissionReversal() {
+        UUID customerId = UUID.randomUUID();
+        UUID supportId = UUID.randomUUID();
+        PaymentSummary directPayment = new PaymentSummary(
+                UUID.randomUUID(), "PAY-2026-104", customerId, null,
+                PaymentStatus.COMPLETED, Money.ofEgp("120.00"), Money.zero()
+        );
+
+        RefundRequest request = refundPolicy.createRefundRequest(
+                directPayment, customerId, false, "Service already paid", Instant.now()
+        );
+
+        assertFalse(request.hasCommissionToReverse());
+        assertEquals(Money.zero(), request.getReversedCommission());
+
+        request.reject(supportId, "Confirmed valid utility receipt", Instant.now());
+        assertEquals(RefundStatus.REJECTED, request.getStatus());
+        assertEquals("Confirmed valid utility receipt", request.getReviewNote());
+
+        assertThrows(IllegalStateException.class, () ->
+                request.approve(supportId, "Cannot re-approve", Instant.now())
+        );
+    }
 }

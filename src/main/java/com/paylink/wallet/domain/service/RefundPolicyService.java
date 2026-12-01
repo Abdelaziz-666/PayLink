@@ -22,6 +22,23 @@ public class RefundPolicyService {
         Objects.requireNonNull(requestedByUserId, "requestedByUserId cannot be null");
         Objects.requireNonNull(createdAt, "createdAt cannot be null");
 
+        validateEligibility(payment, requestedByUserId, hasExistingRefundRequest);
+
+        return RefundRequest.createPending(
+                payment.paymentId(),
+                requestedByUserId,
+                payment.principalAmount(),
+                resolveReversibleCommission(payment),
+                reason,
+                createdAt
+        );
+    }
+
+    private void validateEligibility(
+            PaymentSummary payment,
+            UUID requestedByUserId,
+            boolean hasExistingRefundRequest
+    ) {
         if (payment.status() != PaymentStatus.COMPLETED) {
             throw new IllegalStateException(
                     "Refunds are only allowed for COMPLETED payments; current status: " + payment.status()
@@ -33,20 +50,14 @@ public class RefundPolicyService {
         if (hasExistingRefundRequest) {
             throw new IllegalStateException("A refund request already exists for payment: " + payment.paymentReference());
         }
+    }
 
-        Money reversedCommission = (payment.agentId() != null
+    private Money resolveReversibleCommission(PaymentSummary payment) {
+        if (payment.agentId() != null
                 && payment.commissionAmount() != null
-                && payment.commissionAmount().isPositive())
-                ? payment.commissionAmount()
-                : Money.zero();
-
-        return RefundRequest.createPending(
-                payment.paymentId(),
-                requestedByUserId,
-                payment.principalAmount(),
-                reversedCommission,
-                reason,
-                createdAt
-        );
+                && payment.commissionAmount().isPositive()) {
+            return payment.commissionAmount();
+        }
+        return Money.zero();
     }
 }
