@@ -1,4 +1,4 @@
-﻿package com.paylink.wallet.infrastructure.persistence;
+package com.paylink.wallet.infrastructure.persistence;
 
 import com.paylink.shared.domain.enums.SharedEnums.WalletType;
 import jakarta.persistence.LockModeType;

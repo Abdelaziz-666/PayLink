@@ -1,4 +1,4 @@
-﻿package com.paylink.wallet.infrastructure.persistence;
+package com.paylink.wallet.infrastructure.persistence;
 
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;

@@ -1,4 +1,4 @@
-﻿package com.paylink.account.infrastructure.persistence;
+package com.paylink.account.infrastructure.persistence;
 
 import com.paylink.shared.domain.enums.SharedEnums.VerificationLevel;
 import jakarta.persistence.*;

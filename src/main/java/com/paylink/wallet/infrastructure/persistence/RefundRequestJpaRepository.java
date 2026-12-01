@@ -1,4 +1,4 @@
-﻿package com.paylink.wallet.infrastructure.persistence;
+package com.paylink.wallet.infrastructure.persistence;
 
 import com.paylink.wallet.domain.enums.RefundStatus;
 import jakarta.persistence.LockModeType;
