@@ -1,3 +1,4 @@
+
 package com.paylink.integration.api;
 
 import com.paylink.account.application.AccountBlockService;
@@ -45,7 +46,18 @@ class AccountWalletApiIntegrationTest {
     @Test
     void endToEndAccountUpgradeBlockAndWalletRefundFlow() throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
-        String phone = "012" + Math.abs(suffix.hashCode() % 100000000);
+
+        // Generate valid 11-digit Egyptian mobile numbers
+        String phone = "012" + String.format(
+                "%08d",
+                Math.floorMod(suffix.hashCode(), 100_000_000)
+        );
+
+        String agentPhone = "015" + String.format(
+                "%08d",
+                Math.floorMod((suffix + "agent").hashCode(), 100_000_000)
+        );
+
         String email = "ali." + suffix + "@paylink.eg";
 
         // 1. Register Customer via REST API
@@ -104,17 +116,75 @@ class AccountWalletApiIntegrationTest {
 
         // 5. Agent Commission + Approved Refund Reversal Flow
         RegisteredAgentResult agent = authService.registerAgent(
-                "Tarek", "Agent", "015" + Math.abs(suffix.hashCode() % 100000000),
-                "agent." + suffix + "@paylink.eg", "AgentPass#123", "TERM-" + suffix
+                "Tarek",
+                "Agent",
+                agentPhone,
+                "agent." + suffix + "@paylink.eg",
+                "AgentPass#123",
+                "TERM-" + suffix
         );
-        topUpService.topUpWallet(agent.floatWalletId(), agent.userId(), "BANK_TRANSFER", Money.ofEgp("2000.00"), "FLOAT-" + suffix);
 
-        UUID holdId = walletLedgerService.placeHold(agent.floatWalletId(), Money.ofEgp("202.50"), "PAY-REF-" + suffix, "IDEMP-REF-" + suffix);
+        topUpService.topUpWallet(
+                agent.floatWalletId(),
+                agent.userId(),
+                "BANK_TRANSFER",
+                Money.ofEgp("2000.00"),
+                "FLOAT-" + suffix
+        );
+
+        UUID holdId = walletLedgerService.placeHold(
+                agent.floatWalletId(),
+                Money.ofEgp("202.50"),
+                "PAY-REF-" + suffix,
+                "IDEMP-REF-" + suffix
+        );
+
         UUID paymentId = UUID.randomUUID();
+
         txTemplate.executeWithoutResult(status -> {
             entityManager.createNativeQuery("""
-                    INSERT INTO payments (payment_id, payment_reference, idempotency_key, request_hash, customer_id, initiated_by_user_id, agent_id, funding_wallet_id, hold_id, biller_id, service_id, channel, is_cash_collected, biller_account_ref, principal_amount_egp, fee_amount_egp, commission_amount_egp, total_amount_egp, state)
-                    VALUES (:pid, :pref, :ik, 'hash', :cid, :aid, :aid, :fwid, :hid, '11111111-1111-1111-1111-111111111101', '22222222-2222-2222-2222-222222222201', 'AGENT_TERMINAL', true, '12345678', 200.00, 2.50, 1.00, 202.50, 'FUNDS_HELD')
+                    INSERT INTO payments (
+                        payment_id,
+                        payment_reference,
+                        idempotency_key,
+                        request_hash,
+                        customer_id,
+                        initiated_by_user_id,
+                        agent_id,
+                        funding_wallet_id,
+                        hold_id,
+                        biller_id,
+                        service_id,
+                        channel,
+                        is_cash_collected,
+                        biller_account_ref,
+                        principal_amount_egp,
+                        fee_amount_egp,
+                        commission_amount_egp,
+                        total_amount_egp,
+                        state
+                    )
+                    VALUES (
+                        :pid,
+                        :pref,
+                        :ik,
+                        'hash',
+                        :cid,
+                        :aid,
+                        :aid,
+                        :fwid,
+                        :hid,
+                        '11111111-1111-1111-1111-111111111101',
+                        '22222222-2222-2222-2222-222222222201',
+                        'AGENT_TERMINAL',
+                        true,
+                        '12345678',
+                        200.00,
+                        2.50,
+                        1.00,
+                        202.50,
+                        'FUNDS_HELD'
+                    )
                     """)
                     .setParameter("pid", paymentId)
                     .setParameter("pref", "PAY-REF-" + suffix)
@@ -126,7 +196,15 @@ class AccountWalletApiIntegrationTest {
                     .executeUpdate();
         });
 
-        walletLedgerService.captureHold(holdId, paymentId, Money.ofEgp("200.00"), Money.ofEgp("2.50"), agent.userId(), Money.ofEgp("1.00"), "PAY-REF-" + suffix);
+        walletLedgerService.captureHold(
+                holdId,
+                paymentId,
+                Money.ofEgp("200.00"),
+                Money.ofEgp("2.50"),
+                agent.userId(),
+                Money.ofEgp("1.00"),
+                "PAY-REF-" + suffix
+        );
 
         PaymentSummary summary = new PaymentSummary(
                 paymentId,
@@ -137,7 +215,12 @@ class AccountWalletApiIntegrationTest {
                 Money.ofEgp("200.00"),
                 Money.ofEgp("1.00")
         );
-        RefundRequestEntity refundReq = refundService.createRefundRequestFromSummary(summary, customerId, "Duplicate bill payment");
+
+        RefundRequestEntity refundReq = refundService.createRefundRequestFromSummary(
+                summary,
+                customerId,
+                "Duplicate bill payment"
+        );
 
         mockMvc.perform(post("/api/v1/refunds/{refundId}/approve", refundReq.getRefundId())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -156,6 +239,7 @@ class AccountWalletApiIntegrationTest {
         mockMvc.perform(get("/api/v1/wallets/{walletId}/verify-ledger", customerWalletId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ledgerBalanced").value(true));
+
         assertThat(walletLedgerService.verifyWalletMatchesLedger(agent.floatWalletId())).isTrue();
         assertThat(walletLedgerService.verifyWalletMatchesLedger(agent.commissionWalletId())).isTrue();
     }
