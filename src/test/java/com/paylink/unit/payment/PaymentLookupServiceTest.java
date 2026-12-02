@@ -2,11 +2,12 @@ package com.paylink.unit.payment;
 
 import com.paylink.audit.application.AuditLogService;
 import com.paylink.audit.infrastructure.persistence.AuditLogEntity;
+import com.paylink.audit.infrastructure.persistence.AuditLogJpaRepository;
 import com.paylink.payment.application.PaymentLookupService;
 import com.paylink.payment.application.PaymentLookupService.PaymentFullHistoryView;
-import com.paylink.payment.domain.exception.PaymentNotFoundException;
 import com.paylink.payment.domain.enums.InteractionOutcome;
 import com.paylink.payment.domain.enums.InteractionType;
+import com.paylink.payment.domain.exception.PaymentNotFoundException;
 import com.paylink.payment.infrastructure.persistence.BillerInteractionEntity;
 import com.paylink.payment.infrastructure.persistence.BillerInteractionJpaRepository;
 import com.paylink.payment.infrastructure.persistence.PaymentEntity;
@@ -39,7 +40,7 @@ class PaymentLookupServiceTest {
     private PaymentJpaRepository paymentRepository;
     private PaymentStateHistoryJpaRepository historyRepository;
     private BillerInteractionJpaRepository interactionRepository;
-    private AuditLogService auditLogService;
+    private AuditLogJpaRepository auditLogRepository;
     private PaymentLookupService lookupService;
 
     @BeforeEach
@@ -47,7 +48,8 @@ class PaymentLookupServiceTest {
         paymentRepository = mock(PaymentJpaRepository.class);
         historyRepository = mock(PaymentStateHistoryJpaRepository.class);
         interactionRepository = mock(BillerInteractionJpaRepository.class);
-        auditLogService = mock(AuditLogService.class);
+        auditLogRepository = mock(AuditLogJpaRepository.class);
+        AuditLogService auditLogService = new AuditLogService(auditLogRepository);
         lookupService = new PaymentLookupService(
                 paymentRepository,
                 historyRepository,
@@ -129,7 +131,8 @@ class PaymentLookupServiceTest {
         when(historyRepository.findByPaymentIdOrderByChangedAtAsc(paymentId)).thenReturn(List.of(h1, h2));
         when(interactionRepository.findByPaymentIdOrderByAttemptNumberAsc(paymentId))
                 .thenReturn(List.of(interaction));
-        when(auditLogService.findEntityHistory("PAYMENT", paymentId)).thenReturn(List.of(audit));
+        when(auditLogRepository.findByEntityTypeAndEntityIdOrderByCreatedAtAsc("PAYMENT", paymentId))
+                .thenReturn(List.of(audit));
 
         PaymentFullHistoryView view = lookupService.getPaymentFullHistory("PAY-2026-2002");
 
@@ -142,7 +145,7 @@ class PaymentLookupServiceTest {
     @Test
     void shouldRejectBlankReferenceWithoutQueryingDatabase() {
         assertThrows(IllegalArgumentException.class, () -> lookupService.getPaymentFullHistory("   "));
-        verifyNoInteractions(paymentRepository, historyRepository, interactionRepository, auditLogService);
+        verifyNoInteractions(paymentRepository, historyRepository, interactionRepository, auditLogRepository);
     }
 
     @Test
