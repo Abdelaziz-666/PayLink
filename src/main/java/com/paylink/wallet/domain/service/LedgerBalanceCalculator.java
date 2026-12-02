@@ -12,9 +12,9 @@ public class LedgerBalanceCalculator {
         Money total = Money.zero();
         for (LedgerEntry entry : entries) {
             switch (entry.entryType()) {
-                case TOPUP_CARD, TOPUP_AGENT_CASH, COMMISSION_CREDIT, FEE_CREDIT, REFUND_CREDIT ->
+                case TOPUP_CARD, TOPUP_AGENT_CASH, COMMISSION_CREDIT, FEE_CREDIT, REFUND_CREDIT, FLOAT_REPLENISHMENT_CREDIT ->
                         total = total.add(entry.amount());
-                case PAYMENT_DEBIT, COMMISSION_REVERSAL ->
+                case PAYMENT_DEBIT, COMMISSION_REVERSAL, FLOAT_TOPUP_DEBIT, COMMISSION_SETTLEMENT_DEBIT ->
                         total = total.subtract(entry.amount());
                 case HOLD_PLACED, HOLD_RELEASED -> {
                     // Holds reserve funds without altering total balance

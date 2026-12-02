@@ -11,7 +11,9 @@ public class RefundRequest {
 
     private final UUID refundId;
     private final UUID paymentId;
+    private final String paymentReference;
     private final UUID requestedByUserId;
+    private final UUID agentId;
     private UUID reviewedBySupportId;
     private final Money refundAmount;
     private final Money reversedCommission;
@@ -34,9 +36,30 @@ public class RefundRequest {
             Instant createdAt,
             Instant reviewedAt
     ) {
+        this(refundId, paymentId, null, requestedByUserId, null, reviewedBySupportId,
+                refundAmount, reversedCommission, status, reason, reviewNote, createdAt, reviewedAt);
+    }
+
+    public RefundRequest(
+            UUID refundId,
+            UUID paymentId,
+            String paymentReference,
+            UUID requestedByUserId,
+            UUID agentId,
+            UUID reviewedBySupportId,
+            Money refundAmount,
+            Money reversedCommission,
+            RefundStatus status,
+            String reason,
+            String reviewNote,
+            Instant createdAt,
+            Instant reviewedAt
+    ) {
         this.refundId = Objects.requireNonNull(refundId, "refundId cannot be null");
         this.paymentId = Objects.requireNonNull(paymentId, "paymentId cannot be null");
+        this.paymentReference = paymentReference;
         this.requestedByUserId = Objects.requireNonNull(requestedByUserId, "requestedByUserId cannot be null");
+        this.agentId = agentId;
         this.reviewedBySupportId = reviewedBySupportId;
         this.refundAmount = Objects.requireNonNull(refundAmount, "refundAmount cannot be null");
         this.reversedCommission = Objects.requireNonNull(reversedCommission, "reversedCommission cannot be null");
@@ -65,10 +88,25 @@ public class RefundRequest {
             String reason,
             Instant createdAt
     ) {
+        return createPending(paymentId, null, requestedByUserId, null, refundAmount, reversedCommission, reason, createdAt);
+    }
+
+    public static RefundRequest createPending(
+            UUID paymentId,
+            String paymentReference,
+            UUID requestedByUserId,
+            UUID agentId,
+            Money refundAmount,
+            Money reversedCommission,
+            String reason,
+            Instant createdAt
+    ) {
         return new RefundRequest(
                 UUID.randomUUID(),
                 paymentId,
+                paymentReference,
                 requestedByUserId,
+                agentId,
                 null,
                 refundAmount,
                 reversedCommission,
@@ -118,8 +156,16 @@ public class RefundRequest {
         return paymentId;
     }
 
+    public String getPaymentReference() {
+        return paymentReference;
+    }
+
     public UUID getRequestedByUserId() {
         return requestedByUserId;
+    }
+
+    public UUID getAgentId() {
+        return agentId;
     }
 
     public UUID getReviewedBySupportId() {

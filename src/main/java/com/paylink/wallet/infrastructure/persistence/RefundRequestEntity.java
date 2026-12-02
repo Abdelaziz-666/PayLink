@@ -18,8 +18,14 @@ public class RefundRequestEntity {
     @Column(name = "payment_id", nullable = false, updatable = false)
     private UUID paymentId;
 
+    @Column(name = "payment_reference", updatable = false, length = 80)
+    private String paymentReference;
+
     @Column(name = "requested_by_user_id", nullable = false, updatable = false)
     private UUID requestedByUserId;
+
+    @Column(name = "agent_id", updatable = false)
+    private UUID agentId;
 
     @Column(name = "reviewed_by_support_id")
     private UUID reviewedBySupportId;
@@ -59,9 +65,27 @@ public class RefundRequestEntity {
             String reason,
             Instant createdAt
     ) {
+        this(refundId, paymentId, null, requestedByUserId, null,
+                refundAmountEgp, reversedCommissionEgp, status, reason, createdAt);
+    }
+
+    public RefundRequestEntity(
+            UUID refundId,
+            UUID paymentId,
+            String paymentReference,
+            UUID requestedByUserId,
+            UUID agentId,
+            BigDecimal refundAmountEgp,
+            BigDecimal reversedCommissionEgp,
+            RefundStatus status,
+            String reason,
+            Instant createdAt
+    ) {
         this.refundId = refundId;
         this.paymentId = paymentId;
+        this.paymentReference = paymentReference;
         this.requestedByUserId = requestedByUserId;
+        this.agentId = agentId;
         this.refundAmountEgp = refundAmountEgp;
         this.reversedCommissionEgp = reversedCommissionEgp;
         this.status = status;
@@ -71,7 +95,9 @@ public class RefundRequestEntity {
 
     public UUID getRefundId() { return refundId; }
     public UUID getPaymentId() { return paymentId; }
+    public String getPaymentReference() { return paymentReference; }
     public UUID getRequestedByUserId() { return requestedByUserId; }
+    public UUID getAgentId() { return agentId; }
     public UUID getReviewedBySupportId() { return reviewedBySupportId; }
     public void setReviewedBySupportId(UUID reviewedBySupportId) { this.reviewedBySupportId = reviewedBySupportId; }
     public BigDecimal getRefundAmountEgp() { return refundAmountEgp; }

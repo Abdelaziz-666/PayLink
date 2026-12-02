@@ -29,8 +29,9 @@ class HC03_BillerRefusalReleasesHoldTest {
     @Test
     void billerRefusalReleasesHeldFundsAndRestoresAvailableBalance() {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String phone = "010" + String.format("%08d", Math.floorMod(suffix.hashCode(), 100_000_000));
         RegisteredCustomerResult customer = authService.registerCustomer(
-                "Sara", "Mahmoud", "010" + Math.abs(suffix.hashCode() % 100000000),
+                "Sara", "Mahmoud", phone,
                 "sara." + suffix + "@paylink.eg", "StrongPass#2026"
         );
 

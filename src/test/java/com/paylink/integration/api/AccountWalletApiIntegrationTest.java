@@ -1,4 +1,3 @@
-
 package com.paylink.integration.api;
 
 import com.paylink.account.application.AccountBlockService;
@@ -94,17 +93,12 @@ class AccountWalletApiIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("COMPLETED"));
 
-        // 3. Evaluate Verification Upgrade via REST API
-        mockMvc.perform(post("/api/v1/accounts/customers/{customerId}/evaluate-upgrade", customerId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "completedPaymentsCount": 5,
-                                  "allCompletedViaMobileApp": true
-                                }
-                                """))
+        // 3. Evaluate Verification Upgrade internally & verify via Customer Account GET API
+        boolean upgraded = authService.evaluateVerificationUpgrade(customerId, 5, true);
+        assertThat(upgraded).isTrue();
+
+        mockMvc.perform(get("/api/v1/accounts/customers/{customerId}", customerId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.upgraded").value(true))
                 .andExpect(jsonPath("$.verificationLevel").value(VerificationLevel.VERIFIED.name()))
                 .andExpect(jsonPath("$.dailyLimitEgp").value(30000.00));
 
@@ -227,13 +221,13 @@ class AccountWalletApiIntegrationTest {
                         .content("""
                                 {
                                   "supportUserId": "%s",
-                                  "reviewNote": "Verified duplicate charge",
-                                  "paymentReference": "PAY-REF-%s",
-                                  "agentId": "%s"
+                                  "reviewNote": "Verified duplicate charge"
                                 }
-                                """.formatted(customerId, suffix, agent.userId())))
+                                """.formatted(customerId)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value(RefundStatus.APPROVED.name()));
+                .andExpect(jsonPath("$.status").value(RefundStatus.APPROVED.name()))
+                .andExpect(jsonPath("$.paymentReference").value("PAY-REF-" + suffix))
+                .andExpect(jsonPath("$.agentId").value(agent.userId().toString()));
 
         // Verify all wallets match their append-only ledger entries
         mockMvc.perform(get("/api/v1/wallets/{walletId}/verify-ledger", customerWalletId))

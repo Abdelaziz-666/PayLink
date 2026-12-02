@@ -99,6 +99,20 @@ public class Wallet {
             UUID refundId,
             Instant occurredAt
     ) {
+        return debit(amount, entryType, reference, null, description, paymentId, null, refundId, occurredAt);
+    }
+
+    public LedgerEntry debit(
+            Money amount,
+            LedgerEntryType entryType,
+            String reference,
+            String idempotencyKey,
+            String description,
+            UUID paymentId,
+            UUID topUpId,
+            UUID refundId,
+            Instant occurredAt
+    ) {
         assertActive();
         assertPositive(amount);
         if (getAvailableBalance().isLessThan(amount)) {
@@ -106,8 +120,8 @@ public class Wallet {
         }
         this.totalBalance = this.totalBalance.subtract(amount);
         return LedgerEntry.record(
-                this.walletId, paymentId, null, refundId,
-                entryType, amount, reference, null, description, occurredAt
+                this.walletId, paymentId, topUpId, refundId,
+                entryType, amount, reference, idempotencyKey, description, occurredAt
         );
     }
 

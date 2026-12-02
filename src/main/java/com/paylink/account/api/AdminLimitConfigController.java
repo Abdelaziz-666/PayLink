@@ -1,10 +1,12 @@
+// AdminLimitConfigController.java
 package com.paylink.account.api;
 
-import com.paylink.account.api.AccountDtos.LimitConfigResponse;
-import com.paylink.account.api.AccountDtos.UpdateTierLimitRequest;
+import com.paylink.account.api.dto.LimitConfigResponse;
+import com.paylink.account.api.dto.UpdateTierLimitRequest;
 import com.paylink.account.application.LimitConfigService;
 import com.paylink.account.infrastructure.persistence.SystemLimitConfigEntity;
 import com.paylink.shared.domain.enums.SharedEnums.VerificationLevel;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -33,7 +35,7 @@ public class AdminLimitConfigController {
     @PutMapping("/{tier}")
     public ResponseEntity<LimitConfigResponse> updateTierLimits(
             @PathVariable VerificationLevel tier,
-            @RequestBody UpdateTierLimitRequest req
+            @Valid @RequestBody UpdateTierLimitRequest req
     ) {
         SystemLimitConfigEntity updated = limitConfigService.updateTierLimits(
                 tier,

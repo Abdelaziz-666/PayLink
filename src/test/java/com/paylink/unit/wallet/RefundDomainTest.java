@@ -40,20 +40,21 @@ class RefundDomainTest {
         );
 
         assertEquals(RefundStatus.PENDING, request.getStatus());
+        assertEquals("PAY-2026-100", request.getPaymentReference());
+        assertEquals(agentId, request.getAgentId());
         assertEquals(Money.ofEgp("150.00"), request.getRefundAmount());
         assertEquals(Money.ofEgp("1.00"), request.getReversedCommission());
         assertTrue(request.hasCommissionToReverse());
     }
 
     @Test
-    void shouldRejectRefundCreationForNonCompletedOrUnauthorizedOrDuplicateRequest() {
+    void shouldRejectRefundCreationForNonCompletedOrUnauthorizedOrDuplicateOrBlankReasonRequest() {
         UUID customerId = UUID.randomUUID();
         PaymentSummary failedPayment = new PaymentSummary(
                 UUID.randomUUID(), "PAY-2026-101", customerId, null,
                 PaymentStatus.FAILED, Money.ofEgp("100.00"), Money.zero()
         );
 
-        // Non-COMPLETED status must fail
         assertThrows(IllegalStateException.class, () ->
                 refundPolicy.createRefundRequest(failedPayment, customerId, false, "Reason", Instant.now())
         );
@@ -63,14 +64,16 @@ class RefundDomainTest {
                 PaymentStatus.COMPLETED, Money.ofEgp("100.00"), Money.zero()
         );
 
-        // Different customer requesting refund must fail
         assertThrows(IllegalArgumentException.class, () ->
                 refundPolicy.createRefundRequest(completedPayment, UUID.randomUUID(), false, "Reason", Instant.now())
         );
 
-        // Duplicate refund request must fail
         assertThrows(IllegalStateException.class, () ->
                 refundPolicy.createRefundRequest(completedPayment, customerId, true, "Reason", Instant.now())
+        );
+
+        assertThrows(IllegalArgumentException.class, () ->
+                refundPolicy.createRefundRequest(completedPayment, customerId, false, "   ", Instant.now())
         );
     }
 
@@ -92,11 +95,11 @@ class RefundDomainTest {
         assertEquals(supportId, request.getReviewedBySupportId());
         assertNotNull(request.getReviewedAt());
 
-        // Reviewing an already approved request must fail
         assertThrows(IllegalStateException.class, () ->
                 request.reject(supportId, "Late rejection", Instant.now())
         );
     }
+
     @Test
     void shouldRejectDirectCustomerRefundWithoutCommissionReversal() {
         UUID customerId = UUID.randomUUID();
@@ -110,6 +113,7 @@ class RefundDomainTest {
                 directPayment, customerId, false, "Service already paid", Instant.now()
         );
 
+        assertNull(request.getAgentId());
         assertFalse(request.hasCommissionToReverse());
         assertEquals(Money.zero(), request.getReversedCommission());
 

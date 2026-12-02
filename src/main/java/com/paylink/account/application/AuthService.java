@@ -12,9 +12,7 @@ import com.paylink.shared.domain.enums.SharedEnums.WalletType;
 import com.paylink.shared.domain.vo.Money;
 import com.paylink.shared.ports.AuditLogPort;
 import com.paylink.shared.ports.AuditLogPort.AuditCommand;
-import com.paylink.wallet.domain.model.Wallet;
-import com.paylink.wallet.infrastructure.persistence.WalletEntity;
-import com.paylink.wallet.infrastructure.persistence.WalletJpaRepository;
+import com.paylink.shared.ports.WalletProvisioningPort;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,16 +38,23 @@ public class AuthService {
     private final UserJpaRepository userRepository;
     private final CustomerProfileJpaRepository customerProfileRepository;
     private final AgentProfileJpaRepository agentProfileRepository;
-    private final WalletJpaRepository walletRepository;
+    private final WalletProvisioningPort walletProvisioningPort;
     private final SystemLimitConfigJpaRepository limitConfigRepository;
     private final ObjectProvider<AuditLogPort> auditLogPortProvider;
     private final VerificationUpgradePolicy upgradePolicy = new VerificationUpgradePolicy();
 
-    public AuthService(UserJpaRepository userRepository, CustomerProfileJpaRepository customerProfileRepository, AgentProfileJpaRepository agentProfileRepository, WalletJpaRepository walletRepository, SystemLimitConfigJpaRepository limitConfigRepository, ObjectProvider<AuditLogPort> auditLogPortProvider) {
+    public AuthService(
+            UserJpaRepository userRepository,
+            CustomerProfileJpaRepository customerProfileRepository,
+            AgentProfileJpaRepository agentProfileRepository,
+            WalletProvisioningPort walletProvisioningPort,
+            SystemLimitConfigJpaRepository limitConfigRepository,
+            ObjectProvider<AuditLogPort> auditLogPortProvider
+    ) {
         this.userRepository = userRepository;
         this.customerProfileRepository = customerProfileRepository;
         this.agentProfileRepository = agentProfileRepository;
-        this.walletRepository = walletRepository;
+        this.walletProvisioningPort = walletProvisioningPort;
         this.limitConfigRepository = limitConfigRepository;
         this.auditLogPortProvider = auditLogPortProvider;
     }
@@ -57,6 +62,9 @@ public class AuthService {
     @Transactional
     public RegisteredCustomerResult registerCustomer(String firstName, String lastName, String phoneNumber, String email, String rawPassword) {
         validateRawPassword(rawPassword);
+        if (email == null || email.isBlank()) throw new IllegalArgumentException("Email is required");
+        if (phoneNumber == null || phoneNumber.isBlank()) throw new IllegalArgumentException("Phone number is required");
+
         String normalizedEmail = email.trim().toLowerCase();
         String normalizedPhone = phoneNumber.trim();
         if (userRepository.existsByEmail(normalizedEmail)) throw new IllegalArgumentException("Email is already registered");
@@ -65,27 +73,33 @@ public class AuthService {
         Instant now = Instant.now();
         UUID userId = UUID.randomUUID();
         User domainUser = User.registerCustomer(userId, firstName, lastName, normalizedPhone, normalizedEmail, hashPassword(rawPassword), now);
-        BigDecimal basicDailyLimit = limitConfigRepository.findByTier(VerificationLevel.BASIC).map(SystemLimitConfigEntity::getDailyPaymentLimitEgp).orElse(new BigDecimal("5000.00"));
+        BigDecimal basicDailyLimit = limitConfigRepository.findByTier(VerificationLevel.BASIC)
+                .map(SystemLimitConfigEntity::getDailyPaymentLimitEgp)
+                .orElse(new BigDecimal("5000.00"));
 
         userRepository.save(new UserEntity(domainUser.getUserId(), domainUser.getFirstName(), domainUser.getLastName(), domainUser.getPhoneNumber(), domainUser.getEmail(), domainUser.getPasswordHash(), domainUser.getRole(), domainUser.getAccountStatus(), domainUser.getCreatedAt()));
         customerProfileRepository.save(new CustomerProfileEntity(userId, VerificationLevel.BASIC, basicDailyLimit, 0, null));
 
-        Wallet wallet = Wallet.createNew(UUID.randomUUID(), userId, WalletType.CUSTOMER);
-        WalletEntity walletEntity = toWalletEntity(wallet);
-        walletRepository.save(walletEntity);
-        recordAudit(userId, "USER_REGISTERED", "USER", userId, null, Map.of("role", "CUSTOMER"));
+        UUID walletId = walletProvisioningPort.createWallet(userId, WalletType.CUSTOMER);
+        recordAudit(userId, "USER", "USER_REGISTERED", "USER", userId, null, Map.of("role", "CUSTOMER"), "Customer registration");
 
-        return new RegisteredCustomerResult(userId, walletEntity.getWalletId(), UserRole.CUSTOMER, VerificationLevel.BASIC, basicDailyLimit);
+        return new RegisteredCustomerResult(userId, walletId, UserRole.CUSTOMER, VerificationLevel.BASIC, basicDailyLimit);
     }
+
     @Transactional
     public RegisteredAgentResult registerAgent(String firstName, String lastName, String phoneNumber, String email, String rawPassword, String terminalCode) {
         validateRawPassword(rawPassword);
+        if (email == null || email.isBlank()) throw new IllegalArgumentException("Email is required");
+        if (phoneNumber == null || phoneNumber.isBlank()) throw new IllegalArgumentException("Phone number is required");
+
         String normalizedEmail = email.trim().toLowerCase();
         String normalizedPhone = phoneNumber.trim();
         String normalizedTerminal = terminalCode != null ? terminalCode.trim() : "";
         if (userRepository.existsByEmail(normalizedEmail)) throw new IllegalArgumentException("Email is already registered");
         if (userRepository.existsByPhoneNumber(normalizedPhone)) throw new IllegalArgumentException("Phone number is already registered");
-        if (normalizedTerminal.isEmpty() || agentProfileRepository.existsByTerminalCode(normalizedTerminal)) throw new IllegalArgumentException("Terminal code is invalid or already assigned");
+        if (normalizedTerminal.isEmpty() || agentProfileRepository.existsByTerminalCode(normalizedTerminal)) {
+            throw new IllegalArgumentException("Terminal code is invalid or already assigned");
+        }
 
         Instant now = Instant.now();
         UUID agentId = UUID.randomUUID();
@@ -95,13 +109,11 @@ public class AuthService {
         userRepository.save(new UserEntity(domainUser.getUserId(), domainUser.getFirstName(), domainUser.getLastName(), domainUser.getPhoneNumber(), domainUser.getEmail(), domainUser.getPasswordHash(), domainUser.getRole(), domainUser.getAccountStatus(), domainUser.getCreatedAt()));
         agentProfileRepository.save(new AgentProfileEntity(domainAgent.getAgentId(), domainAgent.getTerminalCode(), domainAgent.isActive(), domainAgent.getRegisteredAt()));
 
-        Wallet floatWallet = Wallet.createNew(UUID.randomUUID(), agentId, WalletType.AGENT_FLOAT);
-        Wallet commissionWallet = Wallet.createNew(UUID.randomUUID(), agentId, WalletType.AGENT_COMMISSION);
-        walletRepository.save(toWalletEntity(floatWallet));
-        walletRepository.save(toWalletEntity(commissionWallet));
-        recordAudit(agentId, "AGENT_REGISTERED", "USER", agentId, null, Map.of("terminalCode", normalizedTerminal));
+        UUID floatWalletId = walletProvisioningPort.createWallet(agentId, WalletType.AGENT_FLOAT);
+        UUID commissionWalletId = walletProvisioningPort.createWallet(agentId, WalletType.AGENT_COMMISSION);
+        recordAudit(agentId, "USER", "AGENT_REGISTERED", "USER", agentId, null, Map.of("terminalCode", normalizedTerminal), "Agent registration");
 
-        return new RegisteredAgentResult(agentId, floatWallet.getWalletId(), commissionWallet.getWalletId(), normalizedTerminal);
+        return new RegisteredAgentResult(agentId, floatWalletId, commissionWalletId, normalizedTerminal);
     }
 
     @Transactional(readOnly = true)
@@ -126,8 +138,11 @@ public class AuthService {
 
     @Transactional
     public boolean evaluateVerificationUpgrade(UUID customerId, long completedPaymentsCount, boolean allCompletedViaMobileApp) {
-        CustomerProfileEntity profileEntity = customerProfileRepository.findByIdForUpdate(customerId).orElseThrow(() -> new IllegalArgumentException("Customer profile not found: " + customerId));
-        BigDecimal verifiedDailyLimit = limitConfigRepository.findByTier(VerificationLevel.VERIFIED).map(SystemLimitConfigEntity::getDailyPaymentLimitEgp).orElse(new BigDecimal("30000.00"));
+        CustomerProfileEntity profileEntity = customerProfileRepository.findByIdForUpdate(customerId)
+                .orElseThrow(() -> new IllegalArgumentException("Customer profile not found: " + customerId));
+        BigDecimal verifiedDailyLimit = limitConfigRepository.findByTier(VerificationLevel.VERIFIED)
+                .map(SystemLimitConfigEntity::getDailyPaymentLimitEgp)
+                .orElse(new BigDecimal("30000.00"));
         CustomerProfile domainProfile = new CustomerProfile(profileEntity.getCustomerId(), profileEntity.getVerificationLevel(), Money.ofEgp(profileEntity.getDailyLimitEgp()), profileEntity.getLimitExceededCount(), profileEntity.getVerifiedAt());
         boolean upgraded = upgradePolicy.evaluateAndApply(domainProfile, completedPaymentsCount, allCompletedViaMobileApp, Money.ofEgp(verifiedDailyLimit), Instant.now());
         if (upgraded) {
@@ -135,13 +150,9 @@ public class AuthService {
             profileEntity.setDailyLimitEgp(domainProfile.getDailyLimit().amount());
             profileEntity.setVerifiedAt(domainProfile.getVerifiedAt());
             customerProfileRepository.save(profileEntity);
-            recordAudit(customerId, "CUSTOMER_VERIFICATION_UPGRADED", "CUSTOMER_PROFILE", customerId, Map.of("verificationLevel", "BASIC"), Map.of("verificationLevel", "VERIFIED", "dailyLimitEgp", verifiedDailyLimit));
+            recordAudit(null, "SYSTEM", "CUSTOMER_VERIFICATION_UPGRADED", "CUSTOMER_PROFILE", customerId, Map.of("verificationLevel", "BASIC"), Map.of("verificationLevel", "VERIFIED", "dailyLimitEgp", verifiedDailyLimit), "Automatic upgrade after mobile app payment completion");
         }
         return upgraded;
-    }
-
-    private WalletEntity toWalletEntity(Wallet wallet) {
-        return new WalletEntity(wallet.getWalletId(), wallet.getUserId(), wallet.getWalletType(), wallet.getCurrency(), wallet.getTotalBalance().amount(), wallet.getHeldBalance().amount(), wallet.getStatus(), wallet.getCreatedAt());
     }
 
     private void validateRawPassword(String rawPassword) {
@@ -156,8 +167,10 @@ public class AuthService {
         }
     }
 
-    private void recordAudit(UUID actorUserId, String actionType, String entityType, UUID entityId, Map<String, Object> oldValue, Map<String, Object> newValue) {
+    private void recordAudit(UUID actorUserId, String actorType, String actionType, String entityType, UUID entityId, Map<String, Object> oldValue, Map<String, Object> newValue, String reason) {
         AuditLogPort auditLogPort = auditLogPortProvider.getIfAvailable();
-        if (auditLogPort != null) auditLogPort.record(new AuditCommand(actorUserId, null, "USER", actionType, entityType, entityId, null, oldValue, newValue, null));
+        if (auditLogPort != null) {
+            auditLogPort.record(new AuditCommand(actorUserId, null, actorType, actionType, entityType, entityId, null, oldValue, newValue, reason));
+        }
     }
 }

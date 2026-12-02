@@ -29,8 +29,9 @@ class HC04_ConcurrentPaymentsZeroNegativeBalanceTest {
     @Test
     void concurrentHoldsNeverOverdrawWalletOrProduceNegativeAvailableBalance() throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String phone = "011" + String.format("%08d", Math.floorMod(suffix.hashCode(), 100_000_000));
         RegisteredCustomerResult customer = authService.registerCustomer(
-                "Omar", "Hassan", "011" + Math.abs(suffix.hashCode() % 100000000),
+                "Omar", "Hassan", phone,
                 "omar." + suffix + "@paylink.eg", "StrongPass#2026"
         );
 

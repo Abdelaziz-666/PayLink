@@ -1,6 +1,7 @@
 package com.paylink.wallet.api;
 
-import com.paylink.wallet.api.WalletDtos.LedgerEntryResponse;
+import com.paylink.wallet.api.dto.LedgerEntryResponse;
+import com.paylink.wallet.api.dto.LedgerVerificationResponse;
 import com.paylink.wallet.application.WalletLedgerService;
 import com.paylink.wallet.application.WalletLedgerService.WalletSummary;
 import org.springframework.http.ResponseEntity;
@@ -12,8 +13,6 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/wallets")
 public class WalletController {
-
-    public record LedgerVerificationResponse(UUID walletId, boolean ledgerBalanced) {}
 
     private final WalletLedgerService walletLedgerService;
 

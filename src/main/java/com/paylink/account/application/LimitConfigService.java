@@ -83,6 +83,21 @@ public class LimitConfigService {
             profileEntity.setVerificationLevel(domainProfile.getVerificationLevel());
             profileEntity.setDailyLimitEgp(domainProfile.getDailyLimit().amount());
             profileEntity.setVerifiedAt(domainProfile.getVerifiedAt());
+            AuditLogPort auditLogPort = auditLogPortProvider.getIfAvailable();
+            if (auditLogPort != null) {
+                auditLogPort.record(new AuditCommand(
+                        null,
+                        null,
+                        "SYSTEM",
+                        "CUSTOMER_VERIFICATION_UPGRADED",
+                        "CUSTOMER_PROFILE",
+                        customerId,
+                        null,
+                        Map.of("verificationLevel", "BASIC", "limitExceededCount", domainProfile.getLimitExceededCount()),
+                        Map.of("verificationLevel", "VERIFIED", "dailyLimitEgp", verifiedDailyLimit),
+                        "Automatic upgrade after exceeding daily limit more than 5 times"
+                ));
+            }
         }
         return customerProfileRepository.save(profileEntity);
     }

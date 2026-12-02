@@ -3,37 +3,76 @@ package com.paylink.wallet.application;
 import com.paylink.shared.domain.enums.SharedEnums.LedgerEntryType;
 import com.paylink.shared.domain.enums.SharedEnums.WalletType;
 import com.paylink.shared.domain.vo.Money;
+import com.paylink.shared.ports.AuditLogPort;
+import com.paylink.shared.ports.AuditLogPort.AuditCommand;
 import com.paylink.shared.ports.WalletOperationsPort;
+import com.paylink.shared.ports.WalletProvisioningPort;
 import com.paylink.wallet.domain.enums.WalletStatus;
 import com.paylink.wallet.domain.model.Hold;
 import com.paylink.wallet.domain.model.LedgerEntry;
 import com.paylink.wallet.domain.model.Wallet;
 import com.paylink.wallet.domain.service.LedgerBalanceCalculator;
 import com.paylink.wallet.infrastructure.persistence.*;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
 @Service
-public class WalletLedgerService implements WalletOperationsPort {
+public class WalletLedgerService implements WalletOperationsPort, WalletProvisioningPort {
 
     public record WalletSummary(UUID walletId, UUID userId, WalletType walletType, String currency, BigDecimal totalBalanceEgp, BigDecimal heldBalanceEgp, BigDecimal availableBalanceEgp, WalletStatus status) {}
 
     private final WalletJpaRepository walletRepository;
     private final HoldJpaRepository holdRepository;
     private final LedgerEntryJpaRepository ledgerEntryRepository;
+    private final ObjectProvider<AuditLogPort> auditLogPortProvider;
     private final LedgerBalanceCalculator balanceCalculator = new LedgerBalanceCalculator();
 
-    public WalletLedgerService(WalletJpaRepository walletRepository, HoldJpaRepository holdRepository, LedgerEntryJpaRepository ledgerEntryRepository) {
+    public WalletLedgerService(
+            WalletJpaRepository walletRepository,
+            HoldJpaRepository holdRepository,
+            LedgerEntryJpaRepository ledgerEntryRepository,
+            ObjectProvider<AuditLogPort> auditLogPortProvider
+    ) {
         this.walletRepository = walletRepository;
         this.holdRepository = holdRepository;
         this.ledgerEntryRepository = ledgerEntryRepository;
+        this.auditLogPortProvider = auditLogPortProvider;
+    }
+
+    @Override
+    @Transactional
+    public UUID createWallet(UUID userId, WalletType walletType) {
+        Objects.requireNonNull(userId, "userId cannot be null");
+        Objects.requireNonNull(walletType, "walletType cannot be null");
+        if (walletRepository.findByUserIdAndWalletType(userId, walletType).isPresent()) {
+            throw new IllegalStateException("Wallet of type " + walletType + " already exists for user: " + userId);
+        }
+
+        Wallet wallet = Wallet.createNew(UUID.randomUUID(), userId, walletType);
+        WalletEntity entity = new WalletEntity(
+                wallet.getWalletId(),
+                wallet.getUserId(),
+                wallet.getWalletType(),
+                wallet.getCurrency(),
+                wallet.getTotalBalance().amount(),
+                wallet.getHeldBalance().amount(),
+                wallet.getStatus(),
+                wallet.getCreatedAt()
+        );
+        walletRepository.save(entity);
+        recordAudit(null, "WALLET_CREATED", "WALLET", wallet.getWalletId(), null, null,
+                Map.of("userId", userId.toString(), "walletType", walletType.name()),
+                "Provisioned wallet on user registration");
+        return wallet.getWalletId();
     }
 
     @Override
@@ -71,9 +110,14 @@ public class WalletLedgerService implements WalletOperationsPort {
         walletRepository.save(walletEntity);
         Hold hold = placement.hold();
         holdRepository.save(new HoldEntity(hold.getHoldId(), hold.getWalletId(), hold.getAmount().amount(), hold.getStatus(), hold.getPlacedAt()));
-        ledgerEntryRepository.save(toLedgerEntryEntity(placement.ledgerEntry()));
+        LedgerEntryEntity savedLedger = ledgerEntryRepository.save(toLedgerEntryEntity(placement.ledgerEntry()));
+
+        recordAudit(savedLedger.getEntryId(), "HOLD_PLACED", "HOLD", hold.getHoldId(), totalAmount,
+                null, Map.of("walletId", walletId.toString(), "reference", paymentReference),
+                "Hold placed for payment " + paymentReference);
         return hold.getHoldId();
     }
+
     @Override
     @Transactional
     public void captureHold(UUID holdId, UUID paymentId, Money principalAmount, Money feeAmount, UUID agentId, Money commissionAmount, String paymentReference) {
@@ -94,7 +138,11 @@ public class WalletLedgerService implements WalletOperationsPort {
         fundingWalletEntity.setTotalBalanceEgp(domainWallet.getTotalBalance().amount());
         holdRepository.save(holdEntity);
         walletRepository.save(fundingWalletEntity);
-        ledgerEntryRepository.save(toLedgerEntryEntity(debitEntry));
+        LedgerEntryEntity savedDebitLedger = ledgerEntryRepository.save(toLedgerEntryEntity(debitEntry));
+
+        recordAudit(savedDebitLedger.getEntryId(), "HOLD_CAPTURED", "HOLD", holdId, domainHold.getAmount(),
+                Map.of("status", "ACTIVE"), Map.of("status", "CAPTURED", "paymentId", paymentId.toString()),
+                "Captured held funds for payment " + paymentReference);
 
         Money safeFee = feeAmount != null ? feeAmount : Money.zero();
         Money safeCommission = (agentId != null && commissionAmount != null && commissionAmount.isPositive()) ? commissionAmount : Money.zero();
@@ -136,7 +184,11 @@ public class WalletLedgerService implements WalletOperationsPort {
         walletEntity.setHeldBalanceEgp(domainWallet.getHeldBalance().amount());
         holdRepository.save(holdEntity);
         walletRepository.save(walletEntity);
-        ledgerEntryRepository.save(toLedgerEntryEntity(releaseEntry));
+        LedgerEntryEntity savedReleaseLedger = ledgerEntryRepository.save(toLedgerEntryEntity(releaseEntry));
+
+        recordAudit(savedReleaseLedger.getEntryId(), "HOLD_RELEASED", "HOLD", holdId, domainHold.getAmount(),
+                Map.of("status", "ACTIVE"), Map.of("status", "RELEASED", "paymentId", String.valueOf(paymentId)),
+                "Released held funds for payment " + paymentReference);
     }
 
     @Transactional(readOnly = true)
@@ -172,5 +224,12 @@ public class WalletLedgerService implements WalletOperationsPort {
 
     private WalletSummary toWalletSummary(WalletEntity entity) {
         return new WalletSummary(entity.getWalletId(), entity.getUserId(), entity.getWalletType(), entity.getCurrency(), entity.getTotalBalanceEgp(), entity.getHeldBalanceEgp(), entity.getTotalBalanceEgp().subtract(entity.getHeldBalanceEgp()), entity.getStatus());
+    }
+
+    private void recordAudit(UUID ledgerEntryId, String actionType, String entityType, UUID entityId, Money amount, Map<String, Object> oldValue, Map<String, Object> newValue, String reason) {
+        AuditLogPort auditLogPort = auditLogPortProvider.getIfAvailable();
+        if (auditLogPort != null) {
+            auditLogPort.record(new AuditCommand(null, ledgerEntryId, "SYSTEM", actionType, entityType, entityId, amount, oldValue, newValue, reason));
+        }
     }
 }

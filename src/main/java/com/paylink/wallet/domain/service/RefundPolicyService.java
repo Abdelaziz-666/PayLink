@@ -26,7 +26,9 @@ public class RefundPolicyService {
 
         return RefundRequest.createPending(
                 payment.paymentId(),
+                payment.paymentReference(),
                 requestedByUserId,
+                payment.agentId(),
                 payment.principalAmount(),
                 resolveReversibleCommission(payment),
                 reason,

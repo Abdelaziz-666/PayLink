@@ -73,12 +73,9 @@ class WalletLedgerDomainTest {
         assertEquals(Money.ofEgp("60.00"), wallet.getHeldBalance());
         assertEquals(Money.ofEgp("40.00"), wallet.getAvailableBalance());
 
-        // Second concurrent/competing hold of 60 EGP must fail because available is 40
-        // EGP
         assertThrows(IllegalStateException.class,
                 () -> wallet.placeHold(Money.ofEgp("60.00"), "PAY-002", "idem-hold-2", Instant.now()));
 
-        // Verify ledger reconciliation matches wallet state
         List<LedgerEntry> entries = List.of(credit, holdEntry);
         assertEquals(Money.ofEgp("100.00"), calculator.computeTotalBalance(entries));
         assertEquals(Money.ofEgp("60.00"), calculator.computeHeldBalance(entries));
@@ -127,17 +124,39 @@ class WalletLedgerDomainTest {
     }
 
     @Test
-    void shouldComputeAgentCommissionBalanceWithReversals() {
+    void shouldComputeAgentCommissionBalanceWithReversalsAndSettlements() {
         Wallet commissionWallet = Wallet.createNew(UUID.randomUUID(), UUID.randomUUID(), WalletType.AGENT_COMMISSION);
         LedgerEntry earned = commissionWallet.credit(
-                Money.ofEgp("1.00"), LedgerEntryType.COMMISSION_CREDIT, "PAY-005", null,
+                Money.ofEgp("5.00"), LedgerEntryType.COMMISSION_CREDIT, "PAY-005", null,
                 "40% commission", UUID.randomUUID(), null, null, Instant.now());
         LedgerEntry reversed = commissionWallet.debit(
                 Money.ofEgp("1.00"), LedgerEntryType.COMMISSION_REVERSAL, "PAY-005",
                 "Commission reversal on refund", UUID.randomUUID(), UUID.randomUUID(), Instant.now());
+        LedgerEntry settled = commissionWallet.debit(
+                Money.ofEgp("2.50"), LedgerEntryType.COMMISSION_SETTLEMENT_DEBIT, "SETTLE-001",
+                "Agent commission settlement", null, null, Instant.now());
 
-        assertEquals(Money.zero(), commissionWallet.getTotalBalance());
-        assertTrue(calculator.matchesWallet(commissionWallet, List.of(earned, reversed)));
+        assertEquals(Money.ofEgp("1.50"), commissionWallet.getTotalBalance());
+        assertTrue(calculator.matchesWallet(commissionWallet, List.of(earned, reversed, settled)));
+    }
+
+    @Test
+    void shouldReconcileAgentFloatReplenishmentAndCashTopUpDebits() {
+        Wallet floatWallet = Wallet.createNew(UUID.randomUUID(), UUID.randomUUID(), WalletType.AGENT_FLOAT);
+        LedgerEntry replenished = floatWallet.credit(
+                Money.ofEgp("1000.00"), LedgerEntryType.FLOAT_REPLENISHMENT_CREDIT, "REPL-001", "idem-repl-1",
+                "Agent float replenishment", null, UUID.randomUUID(), null, Instant.now());
+        LedgerEntry cashTopUpDebit = floatWallet.debit(
+                Money.ofEgp("350.00"), LedgerEntryType.FLOAT_TOPUP_DEBIT, "TOPUP-CASH-001",
+                "Cash top-up float deduction", null, null, Instant.now());
+
+        assertEquals(Money.ofEgp("650.00"), floatWallet.getTotalBalance());
+        assertEquals(Money.ofEgp("650.00"), floatWallet.getAvailableBalance());
+        assertTrue(calculator.matchesWallet(floatWallet, List.of(replenished, cashTopUpDebit)));
+
+        assertThrows(IllegalStateException.class, () ->
+                floatWallet.debit(Money.ofEgp("700.00"), LedgerEntryType.FLOAT_TOPUP_DEBIT, "TOPUP-CASH-002",
+                        "Exceeds float", null, null, Instant.now()));
     }
 
     @Test
