@@ -1,4 +1,4 @@
-package com.paylink.integration;
+package com.paylink.shared.config;
 
 import com.paylink.shared.domain.vo.Money;
 import com.paylink.shared.ports.BillerGatewayPort;
@@ -12,7 +12,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 @Configuration
-public class TestMissingPortsConfiguration {
+public class MissingPortsFallbackConfig {
 
     @Bean
     @ConditionalOnMissingBean(FraudCheckPort.class)
