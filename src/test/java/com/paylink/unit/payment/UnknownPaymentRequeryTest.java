@@ -196,11 +196,23 @@ class UnknownPaymentRequeryTest {
     @Test
     void shouldRecordExecutedCommandsInCommandExecutorHistory() {
         PaymentCommandExecutor executor = new PaymentCommandExecutor();
-        RequeryUnknownPaymentCommand cmd = mock(RequeryUnknownPaymentCommand.class);
+        java.util.concurrent.atomic.AtomicBoolean ran = new java.util.concurrent.atomic.AtomicBoolean(false);
+        com.paylink.payment.application.command.PaymentCommand cmd =
+                new com.paylink.payment.application.command.PaymentCommand() {
+                    @Override
+                    public String commandName() {
+                        return "TEST_CMD";
+                    }
+
+                    @Override
+                    public void execute() {
+                        ran.set(true);
+                    }
+                };
 
         executor.execute(cmd);
 
-        verify(cmd, times(1)).execute();
+        org.junit.jupiter.api.Assertions.assertTrue(ran.get());
         assertEquals(1, executor.getExecutedCommandCount());
     }
 
