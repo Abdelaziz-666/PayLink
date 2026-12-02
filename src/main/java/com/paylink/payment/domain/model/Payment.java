@@ -1,18 +1,17 @@
 package com.paylink.payment.domain.model;
 
-import com.paylink.payment.domain.exception.InvalidPaymentTransitionException;
+import com.paylink.payment.domain.state.PaymentState;
+import com.paylink.payment.domain.state.PaymentStateRegistry;
 import com.paylink.shared.domain.enums.SharedEnums.PaymentChannel;
 import com.paylink.shared.domain.enums.SharedEnums.PaymentStatus;
 import com.paylink.shared.domain.vo.Money;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 
 public class Payment {
@@ -40,7 +39,7 @@ public class Payment {
     private final Money feeAmount;
     private final Money commissionAmount;
     private final Money totalAmount;
-    private PaymentStatus state;
+    private PaymentState currentState;
     private String billerTxRef;
     private String failureReason;
     private int retryCount;
@@ -103,7 +102,7 @@ public class Payment {
         this.feeAmount = Objects.requireNonNull(feeAmount, "feeAmount is required");
         this.commissionAmount = Objects.requireNonNull(commissionAmount, "commissionAmount is required");
         this.totalAmount = Objects.requireNonNull(totalAmount, "totalAmount is required");
-        this.state = Objects.requireNonNull(state, "state is required");
+        this.currentState = PaymentStateRegistry.forStatus(Objects.requireNonNull(state, "state is required"));
         this.billerTxRef = billerTxRef;
         this.failureReason = failureReason;
         this.retryCount = retryCount;
@@ -180,33 +179,13 @@ public class Payment {
     public PaymentTransitionRecord transitionTo(PaymentStatus targetState, String reason, Instant at) {
         Objects.requireNonNull(targetState, "targetState is required");
         Objects.requireNonNull(at, "timestamp is required");
+        return this.currentState.transitionTo(this, targetState, reason, at);
+    }
 
-        Set<PaymentStatus> allowedTargets = switch (this.state) {
-            case INITIATED -> Set.of(PaymentStatus.FUNDS_HELD, PaymentStatus.REJECTED);
-            case FUNDS_HELD -> Set.of(PaymentStatus.SENT_TO_BILLER);
-            case SENT_TO_BILLER -> Set.of(PaymentStatus.COMPLETED, PaymentStatus.FAILED, PaymentStatus.UNKNOWN);
-            case UNKNOWN -> Set.of(PaymentStatus.COMPLETED, PaymentStatus.FAILED);
-            case FAILED -> Set.of(PaymentStatus.REFUNDED);
-            case COMPLETED, REJECTED, REFUNDED -> Set.of();
-        };
-
-        if (!allowedTargets.contains(targetState)) {
-            throw new InvalidPaymentTransitionException(this.state, targetState);
-        }
-
-        PaymentStatus previous = this.state;
-        this.state = targetState;
+    public PaymentTransitionRecord applyTransition(PaymentStatus targetState, String reason, Instant at) {
+        PaymentStatus previous = this.currentState.status();
+        this.currentState = PaymentStateRegistry.forStatus(targetState);
         this.updatedAt = at;
-
-        if (targetState == PaymentStatus.UNKNOWN) {
-            this.nextRetryAt = at.plus(Duration.ofMinutes(1));
-        } else {
-            this.nextRetryAt = null;
-        }
-
-        if (targetState == PaymentStatus.FAILED || targetState == PaymentStatus.REJECTED) {
-            this.failureReason = reason;
-        }
 
         PaymentTransitionRecord record = new PaymentTransitionRecord(
                 UUID.randomUUID(),
@@ -220,26 +199,30 @@ public class Payment {
     }
 
     public boolean canRetry() {
-        return this.state == PaymentStatus.UNKNOWN && this.retryCount < MAX_UNKNOWN_RETRIES;
+        return this.currentState.canRetry(this);
     }
 
     public void recordUnknownRequeryAttempt(Instant at) {
-        if (!canRetry()) {
-            throw new IllegalStateException("Payment cannot be re-queried in state " + this.state);
-        }
+        Objects.requireNonNull(at, "timestamp is required");
+        this.currentState.recordRequeryAttempt(this, at);
+    }
+
+    public int incrementRetryCount(Instant at) {
         this.retryCount++;
         this.updatedAt = at;
-        this.nextRetryAt = switch (this.retryCount) {
-            case 1 -> at.plus(Duration.ofMinutes(5));
-            case 2 -> at.plus(Duration.ofMinutes(15));
-            default -> null;
-        };
+        return this.retryCount;
+    }
+
+    public void updateNextRetryAt(Instant nextRetryAt) {
+        this.nextRetryAt = nextRetryAt;
+    }
+
+    public void recordFailureReason(String failureReason) {
+        this.failureReason = failureReason;
     }
 
     public boolean isTerminal() {
-        return this.state == PaymentStatus.COMPLETED
-                || this.state == PaymentStatus.REJECTED
-                || this.state == PaymentStatus.REFUNDED;
+        return this.currentState.isTerminal();
     }
 
     public void attachHold(UUID holdId) {
@@ -339,7 +322,7 @@ public class Payment {
     }
 
     public PaymentStatus getState() {
-        return state;
+        return currentState.status();
     }
 
     public String getBillerTxRef() {
