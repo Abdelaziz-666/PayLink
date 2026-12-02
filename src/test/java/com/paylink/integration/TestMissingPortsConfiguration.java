@@ -17,7 +17,7 @@ public class TestMissingPortsConfiguration {
     @Bean
     @ConditionalOnMissingBean(FraudCheckPort.class)
     public FraudCheckPort fallbackFraudCheckPort() {
-        return command -> FraudCheckResult.pass();
+        return command -> FraudCheckPort.FraudCheckResult.pass();
     }
 
     @Bean

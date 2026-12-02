@@ -34,6 +34,7 @@ import static org.mockito.Mockito.when;
 @SpringBootTest
 class HC01_DuplicateIdempotencyKeyTest {
 
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
     @Autowired private AuthService authService;
     @Autowired private TopUpService topUpService;
     @Autowired private WalletLedgerService walletLedgerService;
@@ -62,8 +63,12 @@ class HC01_DuplicateIdempotencyKeyTest {
         when(billerGatewayPort.dispatchPayment(any()))
                 .thenReturn(new BillerDispatchResult(DispatchOutcome.SUCCESS, "ELC-HC01-" + suffix, "200", "Paid"));
 
-        UUID billerId = UUID.randomUUID();
-        UUID serviceId = UUID.randomUUID();
+        Map<String, Object> seededService = jdbcTemplate.queryForMap(
+                "SELECT biller_id, service_id, service_code FROM services LIMIT 1"
+        );
+        UUID billerId = (UUID) seededService.get("biller_id");
+        UUID serviceId = (UUID) seededService.get("service_id");
+        String serviceCode = (String) seededService.get("service_code");
         String idempotencyKey = "IDEMP-HC01-" + suffix;
 
         ExecutePaymentCommand originalCommand = new ExecutePaymentCommand(

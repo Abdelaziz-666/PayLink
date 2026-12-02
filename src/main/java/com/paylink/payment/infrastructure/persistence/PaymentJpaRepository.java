@@ -1,8 +1,12 @@
 package com.paylink.payment.infrastructure.persistence;
 
+import com.paylink.shared.domain.enums.SharedEnums.PaymentChannel;
 import com.paylink.shared.domain.enums.SharedEnums.PaymentStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -21,6 +25,19 @@ public interface PaymentJpaRepository extends JpaRepository<PaymentEntity, UUID>
     long countByCustomerIdAndStateAndChannelNot(
             UUID customerId,
             PaymentStatus state,
-            com.paylink.shared.domain.enums.SharedEnums.PaymentChannel channel
+            PaymentChannel channel
+    );
+
+    @Query("""
+            SELECT COALESCE(SUM(p.principalAmountEgp), 0)
+            FROM PaymentEntity p
+            WHERE p.customerId = :customerId
+              AND p.occurredAt >= :dayStart
+              AND p.state IN :activeStates
+            """)
+    BigDecimal sumCustomerPrincipalSince(
+            @Param("customerId") UUID customerId,
+            @Param("dayStart") Instant dayStart,
+            @Param("activeStates") List<PaymentStatus> activeStates
     );
 }
