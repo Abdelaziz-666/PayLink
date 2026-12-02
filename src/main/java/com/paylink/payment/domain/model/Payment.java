@@ -136,7 +136,7 @@ public class Payment {
     ) {
         Money total = principalAmount.add(feeAmount);
         PaymentTransitionRecord initialRecord = new PaymentTransitionRecord(
-                UUID.randomUUID(),
+                null,
                 null,
                 PaymentStatus.INITIATED,
                 "Payment initiated",
@@ -188,7 +188,7 @@ public class Payment {
         this.updatedAt = at;
 
         PaymentTransitionRecord record = new PaymentTransitionRecord(
-                UUID.randomUUID(),
+                null,
                 previous,
                 targetState,
                 reason != null && !reason.isBlank() ? reason : "Transition to " + targetState,
