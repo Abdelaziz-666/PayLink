@@ -11,12 +11,14 @@ import com.paylink.payment.infrastructure.persistence.PaymentPersistenceMapper;
 import com.paylink.payment.infrastructure.persistence.PaymentStateHistoryEntity;
 import com.paylink.payment.infrastructure.persistence.PaymentStateHistoryJpaRepository;
 import com.paylink.shared.domain.enums.SharedEnums.PaymentStatus;
+import com.paylink.shared.domain.event.DomainEvent.PaymentOutcomeEvent;
 import com.paylink.shared.ports.AuditLogPort;
 import com.paylink.shared.ports.AuditLogPort.AuditCommand;
 import com.paylink.shared.ports.BillerGatewayPort;
 import com.paylink.shared.ports.BillerGatewayPort.BillerDispatchResult;
 import com.paylink.shared.ports.BillerGatewayPort.DispatchOutcome;
 import com.paylink.shared.ports.WalletOperationsPort;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Instant;
 import java.util.List;
@@ -34,6 +36,7 @@ public class RequeryUnknownPaymentCommand implements PaymentCommand {
     private final BillerGatewayPort billerGatewayPort;
     private final WalletOperationsPort walletOperationsPort;
     private final AuditLogPort auditLogPort;
+    private ApplicationEventPublisher eventPublisher;
 
     public RequeryUnknownPaymentCommand(
             UUID paymentId,
@@ -53,6 +56,12 @@ public class RequeryUnknownPaymentCommand implements PaymentCommand {
         this.billerGatewayPort = billerGatewayPort;
         this.walletOperationsPort = walletOperationsPort;
         this.auditLogPort = auditLogPort;
+    }
+
+    /** Optional: lets the command announce the final outcome (used by the notification module). */
+    public RequeryUnknownPaymentCommand withEventPublisher(ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
+        return this;
     }
 
     @Override
@@ -130,6 +139,7 @@ public class RequeryUnknownPaymentCommand implements PaymentCommand {
                             "Requery attempt #" + attemptNumber + " confirmed settlement"
                     )
             );
+            publishOutcome(payment, PaymentStatus.COMPLETED, "Confirmed on unknown payment requery", respondedAt);
             return;
         }
 
@@ -163,6 +173,7 @@ public class RequeryUnknownPaymentCommand implements PaymentCommand {
                             reason
                     )
             );
+            publishOutcome(payment, PaymentStatus.FAILED, reason, respondedAt);
             return;
         }
 
@@ -186,6 +197,21 @@ public class RequeryUnknownPaymentCommand implements PaymentCommand {
                     )
             );
         }
+    }
+
+    private void publishOutcome(Payment payment, PaymentStatus outcome, String reason, Instant at) {
+        if (eventPublisher == null) {
+            return;
+        }
+        eventPublisher.publishEvent(new PaymentOutcomeEvent(
+                payment.getPaymentId(),
+                payment.getPaymentReference(),
+                payment.getCustomerId(),
+                outcome,
+                payment.getTotalAmount(),
+                reason,
+                at
+        ));
     }
 
     private void persistState(Payment payment, PaymentEntity entity) {
