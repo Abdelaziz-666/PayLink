@@ -8,9 +8,19 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/paylink_db
       SPRING_DATASOURCE_USERNAME: paylink_user
       SPRING_DATASOURCE_PASSWORD: paylink_pass
+      BILLER_ELECTROCO_URL: http://mock-electroco:8081
+      BILLER_AQUACO_URL: http://mock-aquaco:8082
+      BILLER_TOPUPNET_URL: http://mock-topupnet:8083
+      BILLER_CALLBACK_BASE_URL: http://app:8080
     depends_on:
       db:
         condition: service_healthy
+      mock-electroco:
+        condition: service_started
+      mock-aquaco:
+        condition: service_started
+      mock-topupnet:
+        condition: service_started
 
   db:
     image: postgres:16-alpine
@@ -26,3 +36,21 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+
+  mock-electroco:
+    build: ./mock-billers/electroco
+    container_name: paylink-mock-electroco
+    ports:
+      - "8081:8081"
+
+  mock-aquaco:
+    build: ./mock-billers/aquaco
+    container_name: paylink-mock-aquaco
+    ports:
+      - "8082:8082"
+
+  mock-topupnet:
+    build: ./mock-billers/topupnet
+    container_name: paylink-mock-topupnet
+    ports:
+      - "8083:8083"

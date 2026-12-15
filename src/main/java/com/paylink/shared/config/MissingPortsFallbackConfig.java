@@ -2,6 +2,7 @@ package com.paylink.shared.config;
 
 import com.paylink.shared.domain.vo.Money;
 import com.paylink.shared.ports.BillerGatewayPort;
+import com.paylink.shared.ports.BillerInquiryPort;
 import com.paylink.shared.ports.FeeCalculatorPort;
 import com.paylink.shared.ports.FraudCheckPort;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -54,5 +55,17 @@ public class MissingPortsFallbackConfig {
                 );
             }
         };
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(BillerInquiryPort.class)
+    public BillerInquiryPort fallbackBillerInquiryPort() {
+        return command -> new BillerInquiryPort.BillerInquiryResult(
+                true,
+                "INQ-" + UUID.randomUUID().toString().substring(0, 8),
+                Money.ofEgp("350.00"),
+                "200",
+                "Fallback inquiry response"
+        );
     }
 }
