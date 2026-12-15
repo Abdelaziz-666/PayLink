@@ -13,6 +13,7 @@ import com.paylink.payment.infrastructure.persistence.PaymentPersistenceMapper;
 import com.paylink.payment.infrastructure.persistence.PaymentStateHistoryEntity;
 import com.paylink.payment.infrastructure.persistence.PaymentStateHistoryJpaRepository;
 import com.paylink.shared.domain.enums.SharedEnums.PaymentChannel;
+import com.paylink.shared.domain.event.DomainEvent.PaymentOutcomeEvent;
 import com.paylink.shared.domain.enums.SharedEnums.PaymentStatus;
 import com.paylink.shared.domain.vo.Money;
 import com.paylink.shared.ports.AccountCompliancePort;
@@ -29,6 +30,8 @@ import com.paylink.shared.ports.FraudCheckPort;
 import com.paylink.shared.ports.FraudCheckPort.FraudCheckCommand;
 import com.paylink.shared.ports.FraudCheckPort.FraudCheckResult;
 import com.paylink.shared.ports.WalletOperationsPort;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -67,6 +70,7 @@ public class PaymentService {
     private final WalletOperationsPort walletOperationsPort;
     private final BillerGatewayPort billerGatewayPort;
     private final AuditLogPort auditLogPort;
+    private ApplicationEventPublisher eventPublisher;
 
     public PaymentService(
             PaymentJpaRepository paymentRepository,
@@ -90,6 +94,12 @@ public class PaymentService {
         this.walletOperationsPort = walletOperationsPort;
         this.billerGatewayPort = billerGatewayPort;
         this.auditLogPort = auditLogPort;
+    }
+
+    /** Optional: when no publisher is set (for example in unit tests) no events are published. */
+    @Autowired(required = false)
+    public void setEventPublisher(ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(noRollbackFor = PaymentRejectedException.class)
@@ -276,6 +286,7 @@ public class PaymentService {
                         "Captured hold for completed payment " + payment.getPaymentReference()
                 );
                 evaluateCustomerUpgradeIfApplicable(payment);
+                publishOutcome(payment, PaymentStatus.COMPLETED, "Payment confirmed by biller", respondedAt);
             }
             case FAILURE -> {
                 String reason = result.responseMessage() != null
@@ -302,6 +313,7 @@ public class PaymentService {
                         Map.of("state", PaymentStatus.REFUNDED.name()),
                         reason
                 );
+                publishOutcome(payment, PaymentStatus.FAILED, reason, respondedAt);
             }
             case TIMEOUT -> {
                 String reason = result.responseMessage() != null
@@ -400,6 +412,25 @@ public class PaymentService {
                 }
             }
         }
+    }
+
+    /**
+     * Tells the rest of the system that the payment reached a final outcome (COMPLETED or FAILED).
+     * Listeners such as the notification module react after this transaction commits.
+     */
+    private void publishOutcome(Payment payment, PaymentStatus outcome, String reason, Instant at) {
+        if (eventPublisher == null) {
+            return;
+        }
+        eventPublisher.publishEvent(new PaymentOutcomeEvent(
+                payment.getPaymentId(),
+                payment.getPaymentReference(),
+                payment.getCustomerId(),
+                outcome,
+                payment.getTotalAmount(),
+                reason,
+                at
+        ));
     }
 
     private UUID resolveFundingWallet(ExecutePaymentCommand command, boolean isAgentAssisted) {

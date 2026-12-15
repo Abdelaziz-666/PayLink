@@ -11,6 +11,8 @@ import com.paylink.shared.domain.enums.SharedEnums.PaymentStatus;
 import com.paylink.shared.ports.AuditLogPort;
 import com.paylink.shared.ports.BillerGatewayPort;
 import com.paylink.shared.ports.WalletOperationsPort;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +31,7 @@ public class UnknownPaymentRequeryScheduler {
     private final WalletOperationsPort walletOperationsPort;
     private final AuditLogPort auditLogPort;
     private final PaymentCommandExecutor commandExecutor;
+    private ApplicationEventPublisher eventPublisher;
 
     public UnknownPaymentRequeryScheduler(
             PaymentJpaRepository paymentRepository,
@@ -50,6 +53,12 @@ public class UnknownPaymentRequeryScheduler {
         this.commandExecutor = commandExecutor;
     }
 
+    /** Optional: when no publisher is set (for example in unit tests) no events are published. */
+    @Autowired(required = false)
+    public void setEventPublisher(ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
+    }
+
     @Scheduled(fixedDelayString = "${paylink.payment.requery-poll-ms:30000}")
     @Transactional
     public int processDueUnknownPayments() {
@@ -67,7 +76,7 @@ public class UnknownPaymentRequeryScheduler {
                     billerGatewayPort,
                     walletOperationsPort,
                     auditLogPort
-            );
+            ).withEventPublisher(eventPublisher);
             commandExecutor.execute(command);
             count++;
         }
