@@ -1,5 +1,6 @@
 package com.paylink.reconciliation.application;
 
+import com.paylink.reconciliation.application.BillerCatalogReader.BillerInfo;
 import com.paylink.reconciliation.domain.model.ParsedSettlementFile;
 import com.paylink.reconciliation.domain.model.ReconciliationDomainModels.ComparisonResult;
 import com.paylink.reconciliation.domain.model.ReconciliationDomainModels.DiscrepancyItemDraft;
@@ -8,18 +9,20 @@ import com.paylink.reconciliation.domain.model.ReconciliationDomainModels.Unknow
 import com.paylink.reconciliation.domain.model.SettlementRecord;
 import com.paylink.reconciliation.domain.service.SettlementComparisonService;
 import com.paylink.reconciliation.infrastructure.parser.SettlementParserFactory;
-import com.paylink.reconciliation.application.BillerCatalogReader.BillerInfo;
 import com.paylink.reconciliation.infrastructure.persistence.ReconciliationItemEntity;
 import com.paylink.reconciliation.infrastructure.persistence.ReconciliationItemJpaRepository;
 import com.paylink.reconciliation.infrastructure.persistence.ReconciliationReportEntity;
 import com.paylink.reconciliation.infrastructure.persistence.ReconciliationReportJpaRepository;
 import com.paylink.reconciliation.infrastructure.persistence.SettlementFileEntity;
 import com.paylink.reconciliation.infrastructure.persistence.SettlementFileJpaRepository;
+import com.paylink.shared.domain.event.DomainEvent.ReconciliationCompletedEvent;
 import com.paylink.shared.ports.AuditLogPort;
 import com.paylink.shared.ports.AuditLogPort.AuditCommand;
 import com.paylink.shared.ports.PaymentReconciliationPort;
 import com.paylink.shared.ports.PaymentReconciliationPort.PaymentSnapshot;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,6 +49,7 @@ public class ReconciliationService {
     private final PaymentReconciliationPort paymentReconciliationPort;
     private final ObjectProvider<AuditLogPort> auditLogPortProvider;
     private final SettlementComparisonService comparisonService = new SettlementComparisonService();
+    private ApplicationEventPublisher eventPublisher;
 
     public ReconciliationService(
             BillerCatalogReader billerCatalogReader,
@@ -63,6 +67,11 @@ public class ReconciliationService {
         this.itemRepository = itemRepository;
         this.paymentReconciliationPort = paymentReconciliationPort;
         this.auditLogPortProvider = auditLogPortProvider;
+    }
+
+    @Autowired(required = false)
+    public void setEventPublisher(ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -184,6 +193,20 @@ public class ReconciliationService {
                 ),
                 "Daily settlement reconciliation executed for " + biller.billerCode() + " on " + command.settlementDate()
         );
+
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new ReconciliationCompletedEvent(
+                    reportId,
+                    biller.billerId(),
+                    biller.billerCode(),
+                    command.settlementDate(),
+                    comparison.reportStatus().name(),
+                    comparison.matchedCount(),
+                    comparison.mismatchedCount(),
+                    comparison.resolvedUnknownCount(),
+                    now
+            ));
+        }
 
         return new ReconciliationReportDetails(reportEntity, itemEntities);
     }

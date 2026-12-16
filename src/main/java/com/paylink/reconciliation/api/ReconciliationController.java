@@ -8,9 +8,12 @@ import com.paylink.reconciliation.application.ReconciliationService;
 import com.paylink.reconciliation.application.ReconciliationService.ReconcileSettlementCommand;
 import com.paylink.reconciliation.application.ReconciliationService.ReconciliationReportDetails;
 import com.paylink.reconciliation.domain.exception.InvalidSettlementFileException;
+import com.paylink.shared.domain.event.DomainEvent.ReconciliationRequestedEvent;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -26,8 +29,10 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -36,9 +41,40 @@ import java.util.UUID;
 public class ReconciliationController {
 
     private final ReconciliationService reconciliationService;
+    private ApplicationEventPublisher eventPublisher;
 
     public ReconciliationController(ReconciliationService reconciliationService) {
         this.reconciliationService = reconciliationService;
+    }
+
+    @Autowired(required = false)
+    public void setEventPublisher(ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
+    }
+
+    @PostMapping("/files/async")
+    @Operation(summary = "Queue a biller settlement file for asynchronous event-driven reconciliation via RabbitMQ")
+    public ResponseEntity<Map<String, String>> queueReconciliation(
+            @Valid @RequestBody ReconcileFileRequest request
+    ) {
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new ReconciliationRequestedEvent(
+                    request.billerId(),
+                    request.billerCode(),
+                    request.fileName(),
+                    request.settlementDate(),
+                    request.isComplete(),
+                    request.content(),
+                    request.adminUserId(),
+                    Instant.now()
+            ));
+        }
+        return ResponseEntity.accepted().body(Map.of(
+                "status", "ACCEPTED",
+                "fileName", request.fileName(),
+                "settlementDate", request.settlementDate().toString(),
+                "mode", "EVENT_DRIVEN"
+        ));
     }
 
     @PostMapping("/files")

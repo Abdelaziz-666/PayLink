@@ -8,12 +8,19 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/paylink_db
       SPRING_DATASOURCE_USERNAME: paylink_user
       SPRING_DATASOURCE_PASSWORD: paylink_pass
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: paylink
+      SPRING_RABBITMQ_PASSWORD: paylink_pass
+      PAYLINK_MESSAGING_BROKER_ENABLED: "true"
       BILLER_ELECTROCO_URL: http://mock-electroco:8081
       BILLER_AQUACO_URL: http://mock-aquaco:8082
       BILLER_TOPUPNET_URL: http://mock-topupnet:8083
       BILLER_CALLBACK_BASE_URL: http://app:8080
     depends_on:
       db:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
       mock-electroco:
         condition: service_started
@@ -36,6 +43,21 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: paylink-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: paylink
+      RABBITMQ_DEFAULT_PASS: paylink_pass
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
 
   mock-electroco:
     build: ./mock-billers/electroco

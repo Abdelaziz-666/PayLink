@@ -6,6 +6,11 @@ spring:
     username: paylink_user
     password: paylink_pass
     driver-class-name: org.postgresql.Driver
+  rabbitmq:
+    host: ${SPRING_RABBITMQ_HOST:localhost}
+    port: ${SPRING_RABBITMQ_PORT:5672}
+    username: ${SPRING_RABBITMQ_USERNAME:paylink}
+    password: ${SPRING_RABBITMQ_PASSWORD:paylink_pass}
   jpa:
     hibernate:
       ddl-auto: validate
@@ -23,6 +28,8 @@ server:
   port: ${SERVER_PORT:8080}
 
 paylink:
+  messaging:
+    broker-enabled: ${PAYLINK_MESSAGING_BROKER_ENABLED:false}
   billers:
     electroco-url: ${BILLER_ELECTROCO_URL:http://localhost:8081}
     electroco-api-version: ${BILLER_ELECTROCO_API_VERSION:v2}
