@@ -1,13 +1,15 @@
-name: PayLink Phase 1 CI
+name: PayLink Phase 2 CI/CD
 
 on:
   push:
     branches: [ "**" ]
   pull_request:
     branches: [ "main" ]
+  workflow_dispatch:
 
 jobs:
-  build-lint-test:
+  build-lint-test-coverage:
+    name: Build, Lint, Test & Coverage Gate
     runs-on: ubuntu-latest
 
     services:
@@ -42,16 +44,141 @@ jobs:
       - name: Run Linter (Checkstyle)
         run: mvn checkstyle:check
 
-      - name: Run Unit Tests
+      - name: Run All Tests & Enforce JaCoCo >= 70% Domain Coverage
         env:
           SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/paylink_db
           SPRING_DATASOURCE_USERNAME: paylink_user
           SPRING_DATASOURCE_PASSWORD: paylink_pass
-        run: mvn test -Dsurefire.useFile=false -e
+        run: mvn verify -Dsurefire.useFile=false -e
 
-      - name: Upload Surefire reports
+      - name: Report Domain Logic Coverage Summary
+        if: always()
+        run: |
+          python3 - <<'EOF'
+          import csv, os
+          path = "target/site/jacoco/jacoco.csv"
+          if not os.path.exists(path):
+              print("JaCoCo CSV not found.")
+              raise SystemExit(0)
+          covered = missed = 0
+          with open(path, newline="") as f:
+              for row in csv.DictReader(f):
+                  if ".domain" in row["PACKAGE"]:
+                      covered += int(row["LINE_COVERED"])
+                      missed += int(row["LINE_MISSED"])
+          total = covered + missed
+          pct = (covered / total * 100.0) if total else 0.0
+          msg = f"### JaCoCo Domain Logic Line Coverage (NFR-06)\n- **Covered Lines:** {covered} / {total}\n- **Line Coverage:** **{pct:.2f}%** (Threshold: >= 70.00%)\n"
+          print(msg)
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a") as s:
+                  s.write(msg)
+          EOF
+
+      - name: Upload JaCoCo Coverage Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-coverage-report
+          path: target/site/jacoco/
+
+      - name: Upload Surefire Reports on Failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: surefire-reports
           path: target/surefire-reports/
+
+  build-docker-images:
+    name: Build Docker Images
+    needs: build-lint-test-coverage
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build all Docker Compose service images
+        run: docker compose build
+
+      - name: List built PayLink images
+        run: docker images | grep paylink
+
+  deploy-and-healthcheck:
+    name: Deploy Full Stack, Health Check & Rollback Verification
+    needs: build-docker-images
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    # Runs on ubuntu-latest for reliable automated verification; can be switched to [self-hosted] on a team laptop.
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Tag previous image for rollback (if present)
+        run: |
+          if docker image inspect paylink-app:latest >/dev/null 2>&1; then
+            docker tag paylink-app:latest paylink-app:previous
+            echo "Tagged previous image as paylink-app:previous"
+          else
+            echo "No existing paylink-app:latest image; initial deployment."
+          fi
+
+      - name: Deploy full PayLink stack with Docker Compose
+        run: |
+          docker compose up -d --build
+          docker tag paylink-app:latest "paylink-app:${GITHUB_SHA::7}"
+          docker compose ps
+
+      - name: Run Health Checks (App, OpenAPI, PostgreSQL, RabbitMQ)
+        id: healthcheck
+        run: |
+          set -e
+          echo "Waiting for PayLink backend /health endpoint..."
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/health | grep -q '"status":"UP"'; then
+              echo "Backend health check PASSED on attempt $i"
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "Backend health check FAILED after 30 attempts"
+              docker compose logs --tail=80 app
+              exit 1
+            fi
+            sleep 3
+          done
+
+          echo "Verifying OpenAPI docs endpoint..."
+          curl -fsS http://localhost:8080/v3/api-docs | grep -q '"openapi"'
+
+          echo "Verifying PostgreSQL readiness..."
+          docker exec paylink-db pg_isready -U paylink_user -d paylink_db
+
+          echo "Verifying RabbitMQ broker health..."
+          docker exec paylink-rabbitmq rabbitmq-diagnostics -q ping
+
+          {
+            echo "### Local Stack Deployment & Health Check"
+            echo "- **Release Tag:** \`paylink-app:${GITHUB_SHA::7}\`"
+            echo "- **Backend \`/health\`:** UP"
+            echo "- **OpenAPI \`/v3/api-docs\`:** Available"
+            echo "- **Database & RabbitMQ:** Healthy"
+            echo "- **Rollback Procedure:** \`APP_IMAGE_TAG=previous docker compose up -d --no-build app\` (see \`docs/deployment-and-rollback.md\`)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Automated Rollback on Health Check Failure
+        if: failure()
+        run: |
+          echo "Deployment failed health checks! Initiating rollback..."
+          docker compose logs --tail=60 app || true
+          if docker image inspect paylink-app:previous >/dev/null 2>&1; then
+            APP_IMAGE_TAG=previous docker compose up -d --no-build app
+            echo "Rolled back app container to paylink-app:previous"
+          else
+            echo "No previous image available to roll back to."
+          fi
+
+      - name: Tear down ephemeral runner stack
+        if: always()
+        run: docker compose down -v
