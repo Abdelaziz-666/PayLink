@@ -50,4 +50,31 @@ public interface DomainEvent {
             int resolvedUnknownCount,
             Instant occurredAt
     ) implements DomainEvent {}
+
+    record RefundOutcomeEvent(
+            UUID refundId,
+            UUID paymentId,
+            String paymentReference,
+            UUID customerId,
+            boolean approved,
+            Money refundAmount,
+            String reason,
+            Instant occurredAt
+    ) implements DomainEvent {}
+
+    record AccountUpgradedEvent(
+            UUID customerId,
+            String newTier,
+            Money newDailyLimit,
+            String reason,
+            Instant occurredAt
+    ) implements DomainEvent {}
+
+    record AccountBlockStatusChangedEvent(
+            UUID userId,
+            boolean blocked,
+            String triggerType,
+            String reason,
+            Instant occurredAt
+    ) implements DomainEvent {}
 }

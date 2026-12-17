@@ -94,7 +94,7 @@ class AccountWalletApiIntegrationTest {
                 .andExpect(jsonPath("$.status").value("COMPLETED"));
 
         // 3. Evaluate Verification Upgrade internally & verify via Customer Account GET API
-        boolean upgraded = authService.evaluateVerificationUpgrade(customerId, 5, true);
+        boolean upgraded = authService.evaluateVerificationUpgrade(customerId, 26, true);
         assertThat(upgraded).isTrue();
 
         mockMvc.perform(get("/api/v1/accounts/customers/{customerId}", customerId))

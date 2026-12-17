@@ -42,7 +42,7 @@ public class Notification {
             Instant sentAt, String failureReason
     ) {
         this.notificationId = Objects.requireNonNull(notificationId);
-        this.paymentId = Objects.requireNonNull(paymentId);
+        this.paymentId = paymentId;
         this.userId = userId;
         this.templateId = Objects.requireNonNull(templateId);
         this.channel = Objects.requireNonNull(channel);

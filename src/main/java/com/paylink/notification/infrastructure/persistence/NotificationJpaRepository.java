@@ -18,6 +18,10 @@ public interface NotificationJpaRepository extends JpaRepository<NotificationEnt
 
     List<NotificationEntity> findByPaymentIdOrderByCreatedAtAsc(UUID paymentId);
 
+    List<NotificationEntity> findTop50ByUserIdOrderByCreatedAtDesc(UUID userId);
+
+    List<NotificationEntity> findTop50ByOrderByCreatedAtDesc();
+
     /** Notifications whose retry time has come: retrying ones, plus undelivered ones in the recovery queue. */
     @Query("""
             SELECT n.notificationId FROM NotificationEntity n

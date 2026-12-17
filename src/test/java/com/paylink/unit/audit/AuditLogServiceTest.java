@@ -1,4 +1,7 @@
-package com.paylink.audit.application;
+package com.paylink.unit.audit;
+
+import com.paylink.audit.application.AuditLogService;
+
 
 import com.paylink.audit.domain.exception.InvalidAuditCommandException;
 import com.paylink.audit.infrastructure.persistence.AuditLogEntity;

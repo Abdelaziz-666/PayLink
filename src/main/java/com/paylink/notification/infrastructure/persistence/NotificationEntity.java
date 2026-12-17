@@ -22,7 +22,7 @@ public class NotificationEntity {
     @Column(name = "notification_id", nullable = false, updatable = false)
     private UUID notificationId;
 
-    @Column(name = "payment_id", nullable = false, updatable = false)
+    @Column(name = "payment_id", nullable = true, updatable = false)
     private UUID paymentId;
 
     @Column(name = "user_id", updatable = false)

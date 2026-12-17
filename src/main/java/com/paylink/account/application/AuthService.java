@@ -14,6 +14,9 @@ import com.paylink.shared.ports.AuditLogPort;
 import com.paylink.shared.ports.AuditLogPort.AuditCommand;
 import com.paylink.shared.ports.WalletProvisioningPort;
 import org.springframework.beans.factory.ObjectProvider;
+import com.paylink.shared.domain.event.DomainEvent.AccountUpgradedEvent;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,6 +45,12 @@ public class AuthService {
     private final SystemLimitConfigJpaRepository limitConfigRepository;
     private final ObjectProvider<AuditLogPort> auditLogPortProvider;
     private final VerificationUpgradePolicy upgradePolicy = new VerificationUpgradePolicy();
+    private ApplicationEventPublisher eventPublisher;
+
+    @Autowired(required = false)
+    public void setEventPublisher(ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
+    }
 
     public AuthService(
             UserJpaRepository userRepository,
@@ -151,6 +160,7 @@ public class AuthService {
             profileEntity.setVerifiedAt(domainProfile.getVerifiedAt());
             customerProfileRepository.save(profileEntity);
             recordAudit(null, "SYSTEM", "CUSTOMER_VERIFICATION_UPGRADED", "CUSTOMER_PROFILE", customerId, Map.of("verificationLevel", "BASIC"), Map.of("verificationLevel", "VERIFIED", "dailyLimitEgp", verifiedDailyLimit), "Automatic upgrade after mobile app payment completion");
+            if (eventPublisher != null) { eventPublisher.publishEvent(new AccountUpgradedEvent(customerId, "VERIFIED", Money.ofEgp(verifiedDailyLimit), "Automatic upgrade after mobile app payment completion", Instant.now())); }
         }
         return upgraded;
     }

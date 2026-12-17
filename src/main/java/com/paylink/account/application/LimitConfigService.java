@@ -8,6 +8,9 @@ import com.paylink.shared.domain.vo.Money;
 import com.paylink.shared.ports.AuditLogPort;
 import com.paylink.shared.ports.AuditLogPort.AuditCommand;
 import org.springframework.beans.factory.ObjectProvider;
+import com.paylink.shared.domain.event.DomainEvent.AccountUpgradedEvent;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +27,12 @@ public class LimitConfigService {
     private final CustomerProfileJpaRepository customerProfileRepository;
     private final ObjectProvider<AuditLogPort> auditLogPortProvider;
     private final VerificationUpgradePolicy upgradePolicy = new VerificationUpgradePolicy();
+    private ApplicationEventPublisher eventPublisher;
+
+    @Autowired(required = false)
+    public void setEventPublisher(ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
+    }
 
     public LimitConfigService(SystemLimitConfigJpaRepository limitConfigRepository, CustomerProfileJpaRepository customerProfileRepository, ObjectProvider<AuditLogPort> auditLogPortProvider) {
         this.limitConfigRepository = limitConfigRepository;
@@ -99,6 +108,8 @@ public class LimitConfigService {
                 ));
             }
         }
-        return customerProfileRepository.save(profileEntity);
+        CustomerProfileEntity saved = customerProfileRepository.save(profileEntity);
+        if (upgraded && eventPublisher != null) { eventPublisher.publishEvent(new AccountUpgradedEvent(customerId, "VERIFIED", Money.ofEgp(verifiedDailyLimit), "Automatic upgrade after exceeding daily limit more than 5 times", Instant.now())); }
+        return saved;
     }
 }
