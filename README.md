@@ -37,9 +37,11 @@ This executes all **97 automated tests** (including all 8 Hard Cases `HC01`–`H
 
 With the Docker Compose stack running, execute the k6 load test:
 
-    docker run --rm -i --network host grafana/k6 run - < load-tests/payment-100tps.js
+    # Linux / macOS
+    docker run --rm -i --network paylink_default -e BASE_URL=http://paylink-app:8080 grafana/k6 run - < load-tests/payment-100tps.js
 
-*(On Windows/macOS Docker Desktop, pass `-e BASE_URL=http://host.docker.internal:8080` instead of `--network host`.)*
+    # Windows PowerShell
+    Get-Content -Raw load-tests\payment-100tps.js | docker run --rm -i --network paylink_default -e BASE_URL=http://paylink-app:8080 grafana/k6 run -
 
 ---
 

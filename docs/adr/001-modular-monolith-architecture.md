@@ -1,4 +1,4 @@
-﻿# ADR 001: Modular Monolith Architecture
+# ADR 001: Modular Monolith Architecture
 
 ## Status
 Accepted
@@ -13,12 +13,12 @@ PayLink requires strict transactional consistency across wallets, holds, ledger 
 2. **Layered Monolith (Technical Packaging):** Grouping all classes globally under `controllers/`, `services/`, and `repositories/`.
     - *Pros:* Fast initial setup.
     - *Cons:* High coupling across domains, blurred boundaries, and frequent Git merge conflicts when multiple developers edit shared service layers.
-3. **Modular Monolith (Domain-Centric Packaging):** Single Spring Boot deployable organized into isolated bounded contexts (`account`, `payment`, `catalog`, `pricing`, `fraud`, `integration`, `notification`, `reconciliation`, `audit`), each enforcing internal `api`, `application`, `domain`, and `infrastructure` layers.
+3. **Modular Monolith (Domain-Centric Packaging):** Single Spring Boot deployable organized into isolated bounded contexts (`account`, `wallet`, `billercatalog`, `payment`, `billerintegration`, `pricing`, `fraud`, `notification`, `reconciliation`, `audit`), each enforcing internal `api`, `application`, `domain`, and `infrastructure` layers.
     - *Pros:* ACID database transactions across core financial steps, zero network overhead, strict domain encapsulation, and parallel team development with minimal merge conflicts.
     - *Cons:* Requires discipline (enforced via code review and package boundaries) to prevent direct repository access across modules.
 
 ## Decision
-Adopt a **Modular Monolith** architecture inside a single Spring Boot 3 / Java 21 application backed by a single PostgreSQL database (managed via Flyway migrations `V1`–`V7`). Cross-module communication is restricted to public application services or in-process Spring domain events rather than direct cross-module database/repository coupling.
+Adopt a **Modular Monolith** architecture inside a single Spring Boot 3 / Java 21 application backed by a single PostgreSQL database (managed via Flyway migrations `V1`–`V9`). Cross-module communication is restricted to public application services or in-process Spring domain events rather than direct cross-module database/repository coupling.
 
 ## Consequences
 - **Positive:** Guarantees atomic ACID commits for wallet holds, balance deductions, and ledger writes; simplifies local `docker-compose` and GitHub Actions CI execution; isolates team branches by module.

@@ -9,6 +9,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/paylink_db
       SPRING_DATASOURCE_USERNAME: paylink_user
       SPRING_DATASOURCE_PASSWORD: paylink_pass
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "40"
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_PORT: 5672
       SPRING_RABBITMQ_USERNAME: paylink
