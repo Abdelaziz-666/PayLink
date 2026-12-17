@@ -20,7 +20,7 @@ Deploy with automatic previous-image tagging and health checks:
     .\scripts\deploy-local.ps1
 
 ## 3. Rollback Procedure
-Because PayLink uses immutable, forward-only Flyway migrations (V1-V8) with backward-compatible additive schemas, rolling back an unhealthy application release restores the last known-good container image without losing financial ledger or audit records:
+Because PayLink uses immutable, forward-only Flyway migrations (V1-V9) with backward-compatible additive schemas, rolling back an unhealthy application release restores the last known-good container image without losing financial ledger or audit records:
 
 Option A: Automated Script (Recommended)
 

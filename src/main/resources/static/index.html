@@ -351,7 +351,7 @@
 
           <div class="row-2" style="margin-top:8px;">
             <div><label>Account / Meter / Mobile Ref</label><input id="accountRef" value="12345678" /></div>
-            <div><label>Amount (Whole EGP)</label><input id="payAmount" type="number" step="1" min="1" value="150" /></div>
+            <div><label>Amount (EGP)</label><input id="payAmount" type="number" step="0.01" min="0.01" value="150" /></div>
           </div>
 
           <div class="quote-box" id="quoteBox"></div>
@@ -369,7 +369,7 @@
             <button class="btn-secondary" style="padding:5px 10px;font-size:0.75rem;" onclick="refreshAll()">Refresh</button>
           </div>
           <div class="row-2">
-            <div><label>Amount (Whole EGP)</label><input id="topupAmount" type="number" step="1" min="1" value="500" /></div>
+            <div><label>Amount (EGP)</label><input id="topupAmount" type="number" step="0.01" min="1" value="500" /></div>
             <div>
               <label>Funding Channel</label>
               <select id="fundingChannel" onchange="toggleAgentBox()">
@@ -762,7 +762,7 @@ PAY-FAKE-MISMATCH,NC-TX-99,100.00,SETTLED</textarea>
 
   function resetSession() {
     localStorage.removeItem('paylink_session');
-    state.userId = null; state.payments = []; loadAllUserNotifications();
+    state.userId = null; state.history = []; loadAllUserNotifications();
     location.reload();
   }
 
@@ -1106,7 +1106,7 @@ PAY-FAKE-MISMATCH,NC-TX-99,100.00,SETTLED</textarea>
     if (channel === 'AGENT_CASH' && !document.getElementById('agentUserId').value.trim()) {
       return toast('Click "Setup Demo Agent" first!');
     }
-    const wholeAmount = Math.ceil(Number(document.getElementById('topupAmount').value));
+    const wholeAmount = Number(Number(document.getElementById('topupAmount').value).toFixed(2));
     document.getElementById('topupAmount').value = wholeAmount;
     try {
       const res = await api(`/api/v1/wallets/${state.walletId}/top-ups`, 'POST', {
@@ -1169,12 +1169,12 @@ PAY-FAKE-MISMATCH,NC-TX-99,100.00,SETTLED</textarea>
       state.history.unshift({
         paymentId: res.paymentId, ref: res.paymentReference, billerName,
         serviceCode: payload.serviceCode, total: res.totalAmountEgp,
-        state: res.state, replayed: res.replayed,
+        state: res.state, replayed: Boolean(res.idempotentReplay),
         nextRetryAt: res.nextRetryAt, retryCount: res.retryCount || 0
       });
       saveSession();
       renderHistory();
-      show(res.replayed ? `Idempotent Replay (${billerName})` : `Payment Result (${billerName})`, res);
+      show(res.idempotentReplay ? `Idempotent Replay (${billerName})` : `Payment Result (${billerName})`, res);
       toast(`${billerName}: ${res.state}`);
       await refreshAll();
       setTimeout(loadLatestNotifications, 800);
@@ -1190,7 +1190,7 @@ PAY-FAKE-MISMATCH,NC-TX-99,100.00,SETTLED</textarea>
   async function payBill() {
     if (!state.userId) return toast('Create or login a customer first!');
     const ref = document.getElementById('accountRef').value.trim();
-    const wholeAmount = Math.ceil(Number(document.getElementById('payAmount').value));
+    const wholeAmount = Number(Number(document.getElementById('payAmount').value).toFixed(2));
     document.getElementById('payAmount').value = wholeAmount;
     const idempKey = 'UI-PAY-' + Date.now();
     const payload = {
