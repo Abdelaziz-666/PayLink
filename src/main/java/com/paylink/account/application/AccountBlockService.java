@@ -6,6 +6,9 @@ import com.paylink.account.infrastructure.persistence.*;
 import com.paylink.shared.ports.AuditLogPort;
 import com.paylink.shared.ports.AuditLogPort.AuditCommand;
 import org.springframework.beans.factory.ObjectProvider;
+import com.paylink.shared.domain.event.DomainEvent.AccountBlockStatusChangedEvent;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +25,12 @@ public class AccountBlockService {
     private final UserJpaRepository userRepository;
     private final AccountBlockJpaRepository blockRepository;
     private final ObjectProvider<AuditLogPort> auditLogPortProvider;
+    private ApplicationEventPublisher eventPublisher;
+
+    @Autowired(required = false)
+    public void setEventPublisher(ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
+    }
 
     public AccountBlockService(UserJpaRepository userRepository, AccountBlockJpaRepository blockRepository, ObjectProvider<AuditLogPort> auditLogPortProvider) {
         this.userRepository = userRepository;
@@ -49,6 +58,7 @@ public class AccountBlockService {
         if (auditLogPort != null) {
             auditLogPort.record(new AuditCommand(actorUserId, null, actorUserId != null ? "USER" : "SYSTEM", "ACCOUNT_BLOCKED", "USER", targetUserId, null, Map.of("accountStatus", "ACTIVE"), Map.of("accountStatus", "BLOCKED", "triggerType", triggerType), reason.trim()));
         }
+        if (eventPublisher != null) { eventPublisher.publishEvent(new AccountBlockStatusChangedEvent(targetUserId, true, triggerType, reason.trim(), now)); }
         return saved;
     }
 
@@ -76,6 +86,7 @@ public class AccountBlockService {
         if (auditLogPort != null) {
             auditLogPort.record(new AuditCommand(supportUserId, null, "USER", "ACCOUNT_UNBLOCKED", "USER", targetUserId, null, Map.of("accountStatus", "BLOCKED"), Map.of("accountStatus", "ACTIVE"), "Unblocked by support"));
         }
+        if (eventPublisher != null) { eventPublisher.publishEvent(new AccountBlockStatusChangedEvent(targetUserId, false, "MANUAL_SUPPORT", "Unblocked by support", now)); }
     }
 
     @Transactional

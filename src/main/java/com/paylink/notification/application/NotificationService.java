@@ -10,6 +10,7 @@ import com.paylink.notification.domain.port.NotificationDataSource.RecipientCont
 import com.paylink.notification.domain.port.NotificationProvider;
 import com.paylink.notification.domain.port.NotificationProvider.DeliveryRequest;
 import com.paylink.notification.domain.service.NotificationRetryPolicy;
+import com.paylink.notification.infrastructure.provider.SimulatedProviderClient;
 import com.paylink.notification.infrastructure.persistence.NotificationEntity;
 import com.paylink.notification.infrastructure.persistence.NotificationJpaRepository;
 import com.paylink.notification.infrastructure.persistence.NotificationTemplateEntity;
@@ -189,6 +190,28 @@ public class NotificationService {
     /** All notifications of one payment, oldest first (for support to see the delivery status). */
     public List<NotificationEntity> findByPayment(UUID paymentId) {
         return notificationRepository.findByPaymentIdOrderByCreatedAtAsc(paymentId);
+    }
+
+    public List<NotificationEntity> findByUser(UUID userId) {
+        return notificationRepository.findTop50ByUserIdOrderByCreatedAtDesc(userId);
+    }
+
+    public List<NotificationEntity> findRecent() {
+        return notificationRepository.findTop50ByOrderByCreatedAtDesc();
+    }
+
+    public boolean isSmsOutageSimulated() {
+        NotificationProvider sms = providers.get(NotificationChannel.SMS);
+        return sms instanceof SimulatedProviderClient sim && sim.isSimulateFailure();
+    }
+
+    public boolean setSmsOutageSimulated(boolean down) {
+        NotificationProvider sms = providers.get(NotificationChannel.SMS);
+        if (sms instanceof SimulatedProviderClient sim) {
+            sim.setSimulateFailure(down);
+            return sim.isSimulateFailure();
+        }
+        return false;
     }
 
     private static NotificationEventType eventTypeFor(PaymentStatus outcome) {

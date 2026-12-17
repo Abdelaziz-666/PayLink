@@ -9,6 +9,7 @@ import java.util.Objects;
 
 public class VerificationUpgradePolicy {
 
+    private static final long MIN_COMPLETED_APP_PAYMENTS_FOR_UPGRADE = 25L;
     private static final int MIN_BREACHES_FOR_UPGRADE = 5;
 
     public boolean evaluateAndApply(
@@ -23,7 +24,8 @@ public class VerificationUpgradePolicy {
             return false;
         }
 
-        boolean eligibleViaMobileUsage = completedPaymentsCount >= 1 && allCompletedPaymentsViaMobileApp;
+        boolean eligibleViaMobileUsage =
+                completedPaymentsCount > MIN_COMPLETED_APP_PAYMENTS_FOR_UPGRADE && allCompletedPaymentsViaMobileApp;
         boolean eligibleViaLimitBreaches = profile.getLimitExceededCount() > MIN_BREACHES_FOR_UPGRADE;
 
         if (eligibleViaMobileUsage || eligibleViaLimitBreaches) {

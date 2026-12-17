@@ -53,11 +53,11 @@ class AccountVerificationDomainTest {
         CustomerProfile profile = CustomerProfile.createBasic(UUID.randomUUID());
 
         // Zero completed payments must NOT trigger upgrade (Assumption A-01)
-        assertFalse(upgradePolicy.evaluateAndApply(profile, 0, true, Money.ofEgp("30000.00"), Instant.now()));
+        assertFalse(upgradePolicy.evaluateAndApply(profile, 25, true, Money.ofEgp("30000.00"), Instant.now()));
         assertEquals(VerificationLevel.BASIC, profile.getVerificationLevel());
 
         // At least 1 completed payment and all via mobile app -> upgrades to VERIFIED (30,000 EGP)
-        boolean upgraded = upgradePolicy.evaluateAndApply(profile, 1, true, Money.ofEgp("30000.00"), Instant.now());
+        boolean upgraded = upgradePolicy.evaluateAndApply(profile, 26, true, Money.ofEgp("30000.00"), Instant.now());
         assertTrue(upgraded);
         assertEquals(VerificationLevel.VERIFIED, profile.getVerificationLevel());
         assertEquals(Money.ofEgp("30000.00"), profile.getDailyLimit());

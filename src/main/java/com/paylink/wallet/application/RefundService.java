@@ -14,6 +14,9 @@ import com.paylink.wallet.domain.model.Wallet;
 import com.paylink.wallet.domain.service.RefundPolicyService;
 import com.paylink.wallet.infrastructure.persistence.*;
 import org.springframework.beans.factory.ObjectProvider;
+import com.paylink.shared.domain.event.DomainEvent.RefundOutcomeEvent;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +36,12 @@ public class RefundService {
     private final ObjectProvider<PaymentLookupPort> paymentLookupPortProvider;
     private final ObjectProvider<AuditLogPort> auditLogPortProvider;
     private final RefundPolicyService refundPolicyService = new RefundPolicyService();
+    private ApplicationEventPublisher eventPublisher;
+
+    @Autowired(required = false)
+    public void setEventPublisher(ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
+    }
 
     public RefundService(
             RefundRequestJpaRepository refundRepository,
@@ -133,6 +142,7 @@ public class RefundService {
         RefundRequestEntity saved = refundRepository.save(entity);
         recordAudit(supportUserId, savedCreditLedger.getEntryId(), "REFUND_REQUEST_APPROVED", refundId, domainRefund.getRefundAmount(),
                 Map.of("status", "PENDING"), Map.of("status", "APPROVED"), reviewNote);
+        if (eventPublisher != null) { eventPublisher.publishEvent(new RefundOutcomeEvent(refundId, domainRefund.getPaymentId(), ref, domainRefund.getRequestedByUserId(), true, domainRefund.getRefundAmount(), reviewNote != null ? reviewNote : "Approved by support", now)); }
         return saved;
     }
 
@@ -152,6 +162,7 @@ public class RefundService {
         RefundRequestEntity saved = refundRepository.save(entity);
         recordAudit(supportUserId, null, "REFUND_REQUEST_REJECTED", refundId, domainRefund.getRefundAmount(),
                 Map.of("status", "PENDING"), Map.of("status", "REJECTED"), reviewNote);
+        if (eventPublisher != null) { String ref = (domainRefund.getPaymentReference() != null && !domainRefund.getPaymentReference().isBlank()) ? domainRefund.getPaymentReference().trim() : "REFUND-" + refundId; eventPublisher.publishEvent(new RefundOutcomeEvent(refundId, domainRefund.getPaymentId(), ref, domainRefund.getRequestedByUserId(), false, domainRefund.getRefundAmount(), reviewNote != null ? reviewNote : "Rejected by support", Instant.now())); }
         return saved;
     }
 

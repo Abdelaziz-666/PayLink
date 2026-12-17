@@ -11,6 +11,8 @@ public record NotificationResponse(
         UUID notificationId,
         UUID paymentId,
         NotificationChannel channel,
+        String recipientContact,
+        String messageBody,
         NotificationStatus deliveryStatus,
         int attemptCount,
         boolean inRecoveryQueue,
@@ -22,7 +24,8 @@ public record NotificationResponse(
 ) {
     public static NotificationResponse from(NotificationEntity e) {
         return new NotificationResponse(
-                e.getNotificationId(), e.getPaymentId(), e.getChannel(), e.getDeliveryStatus(),
+                e.getNotificationId(), e.getPaymentId(), e.getChannel(),
+                e.getRecipientContact(), e.getMessageBody(), e.getDeliveryStatus(),
                 e.getAttemptCount(), e.isInRecoveryQueue(), e.getCreatedAt(), e.getLastAttemptAt(),
                 e.getNextRetryAt(), e.getSentAt(), e.getFailureReason()
         );

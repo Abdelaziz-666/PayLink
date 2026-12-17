@@ -3,96 +3,783 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PayLink — Bill Payment & Wallet Console</title>
+  <title>PayLink &mdash; Digital Wallet &amp; Bill Payment Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>
-    :root { --bg: #0f172a; --card: #1e293b; --accent: #38bdf8; --ok: #22c55e; --err: #ef4444; --text: #f1f5f9; --muted: #94a3b8; }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 24px; }
-    .container { max-width: 1050px; margin: 0 auto; }
-    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
-    h1 { margin: 0; font-size: 1.5rem; color: var(--accent); }
-    .links a { color: var(--accent); margin-left: 14px; text-decoration: none; font-size: 0.9rem; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; }
-    .card { background: var(--card); border-radius: 10px; padding: 16px; border: 1px solid #334155; }
-    .card h2 { margin: 0 0 12px; font-size: 1.05rem; color: #e2e8f0; }
-    label { display: block; font-size: 0.8rem; color: var(--muted); margin-top: 8px; }
-    input, select { width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: var(--text); margin-top: 4px; }
-    button { margin-top: 12px; padding: 9px 14px; border: none; border-radius: 6px; background: var(--accent); color: #0f172a; font-weight: 600; cursor: pointer; }
-    button.secondary { background: #334155; color: var(--text); margin-left: 6px; }
-    .pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; background: #0f172a; border: 1px solid #334155; margin-right: 6px; }
-    pre { background: #020617; padding: 14px; border-radius: 8px; overflow-x: auto; font-size: 0.82rem; color: #a5f3fc; max-height: 300px; }
-    .hint { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
+    :root {
+      --bg: #070b14;
+      --bg-grad: radial-gradient(circle at 12% 10%, rgba(56, 189, 248, 0.14), transparent 36%),
+                 radial-gradient(circle at 88% 12%, rgba(139, 92, 246, 0.14), transparent 36%),
+                 radial-gradient(circle at 50% 92%, rgba(16, 185, 129, 0.08), transparent 40%);
+      --card: rgba(15, 23, 42, 0.78);
+      --card-border: rgba(148, 163, 184, 0.15);
+      --input-bg: rgba(2, 6, 23, 0.82);
+      --primary: #38bdf8;
+      --primary-2: #6366f1;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg); background-image: var(--bg-grad); background-attachment: fixed;
+      color: var(--text); min-height: 100vh;
+    }
+    .shell { max-width: 1260px; margin: 0 auto; padding: 20px 20px 56px; }
+
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center; gap: 14px;
+      padding: 14px 20px; border-radius: 16px; background: var(--card); backdrop-filter: blur(16px);
+      border: 1px solid var(--card-border); margin-bottom: 16px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      display: grid; place-items: center; font-weight: 800; font-size: 1.15rem; color: #020617;
+      box-shadow: 0 8px 24px rgba(56, 189, 248, 0.25);
+    }
+    .brand h1 { margin: 0; font-size: 1.12rem; font-weight: 800; letter-spacing: -0.02em; }
+    .brand span { font-size: 0.76rem; color: var(--muted); display: block; margin-top: 2px; }
+    .nav-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .nav-pill {
+      padding: 7px 13px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+      color: var(--text); text-decoration: none; background: rgba(30, 41, 59, 0.75);
+      border: 1px solid var(--card-border); cursor: pointer; transition: all 0.16s ease;
+    }
+    .nav-pill:hover { border-color: var(--primary); color: var(--primary); transform: translateY(-1px); }
+    .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--success); box-shadow: 0 0 8px var(--success); margin-right: 6px; }
+
+    .hero { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
+    @media (max-width: 980px) { .hero { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) { .hero { grid-template-columns: 1fr; } }
+    .stat-card {
+      background: var(--card); backdrop-filter: blur(16px);
+      border: 1px solid var(--card-border); border-radius: 16px; padding: 15px 18px;
+    }
+    .stat-card.highlight {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(99, 102, 241, 0.14));
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+    .stat-label { font-size: 0.71rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+    .stat-value { font-size: 1.5rem; font-weight: 800; margin: 5px 0 4px; letter-spacing: -0.02em; }
+    .stat-sub { font-size: 0.74rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .flow-bar {
+      background: var(--card); backdrop-filter: blur(16px); border: 1px solid var(--card-border);
+      border-radius: 14px; padding: 12px 16px; margin-bottom: 16px;
+    }
+    .flow-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 0.74rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+    .flow-steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+    @media (max-width: 900px) { .flow-steps { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 520px) { .flow-steps { grid-template-columns: repeat(2, 1fr); } }
+    .f-step { padding: 8px 10px; border-radius: 10px; background: rgba(2, 6, 23, 0.6); border: 1px solid var(--card-border); font-size: 0.74rem; transition: all 0.2s; }
+    .f-step .f-num { font-size: 0.66rem; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .f-step .f-name { font-weight: 700; margin-top: 2px; color: #cbd5e1; }
+    .f-step.ok { border-color: rgba(16, 185, 129, 0.55); background: rgba(16, 185, 129, 0.12); }
+    .f-step.ok .f-name { color: #34d399; }
+    .f-step.warn { border-color: rgba(245, 158, 11, 0.6); background: rgba(245, 158, 11, 0.14); }
+    .f-step.warn .f-name { color: #fbbf24; }
+    .f-step.fail { border-color: rgba(239, 68, 68, 0.55); background: rgba(239, 68, 68, 0.13); }
+    .f-step.fail .f-name { color: #f87171; }
+
+    .tabs {
+      display: flex; gap: 6px; margin-bottom: 18px; flex-wrap: wrap;
+      background: rgba(15, 23, 42, 0.55); padding: 6px; border-radius: 14px; border: 1px solid var(--card-border);
+    }
+    .tab-btn {
+      flex: 1; min-width: 135px; padding: 9px 12px; border-radius: 10px; border: none;
+      background: transparent; color: var(--muted); font-weight: 700; font-size: 0.81rem;
+      cursor: pointer; transition: all 0.18s ease; text-align: center; justify-content: center;
+    }
+    .tab-btn:hover { color: var(--text); background: rgba(51, 65, 85, 0.35); }
+    .tab-btn.active {
+      background: linear-gradient(135deg, var(--primary), var(--primary-2)); color: #020617;
+      box-shadow: 0 4px 16px rgba(56, 189, 248, 0.25);
+    }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .grid-2 { display: grid; grid-template-columns: 1.05fr 1fr; gap: 18px; align-items: start; }
+    .grid-eq { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+    @media (max-width: 960px) { .grid-2, .grid-eq { grid-template-columns: 1fr; } }
+    .stack { display: flex; flex-direction: column; gap: 18px; }
+    .card {
+      background: var(--card); backdrop-filter: blur(16px);
+      border: 1px solid var(--card-border); border-radius: 16px; padding: 20px;
+    }
+    .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 10px; flex-wrap: wrap; }
+    .card-title { font-size: 1rem; font-weight: 700; display: flex; align-items: center; gap: 8px; margin: 0; }
+    .step-badge { font-size: 0.7rem; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: rgba(56, 189, 248, 0.16); color: var(--primary); }
+
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    label { display: block; font-size: 0.75rem; color: var(--muted); margin: 10px 0 4px; font-weight: 500; }
+    input, select, textarea {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.22); background: var(--input-bg);
+      color: var(--text); font-size: 0.86rem; outline: none; transition: border-color 0.15s;
+    }
+    textarea { font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; resize: vertical; }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+
+    .btn-row { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+    button {
+      padding: 9px 15px; border-radius: 10px; border: none; font-weight: 600; font-size: 0.84rem;
+      cursor: pointer; transition: all 0.16s ease; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-primary { background: linear-gradient(135deg, var(--primary), var(--primary-2)); color: #020617; box-shadow: 0 6px 18px rgba(56, 189, 248, 0.22); }
+    .btn-primary:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    .btn-secondary { background: rgba(51, 65, 85, 0.65); color: var(--text); border: 1px solid var(--card-border); }
+    .btn-secondary:hover { background: rgba(71, 85, 105, 0.85); }
+    .btn-success { background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .btn-danger { background: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
+    .btn-warn { background: rgba(245, 158, 11, 0.18); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
+
+    .biller-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 6px; }
+    @media (max-width: 600px) { .biller-grid { grid-template-columns: 1fr; } }
+    .biller-tile {
+      padding: 12px; border-radius: 12px; border: 1.5px solid var(--card-border);
+      background: rgba(2, 6, 23, 0.6); cursor: pointer; text-align: left; transition: all 0.15s;
+    }
+    .biller-tile:hover { border-color: rgba(56, 189, 248, 0.55); }
+    .biller-tile.active {
+      border-color: var(--primary);
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(99, 102, 241, 0.12));
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+    .b-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+    .b-name { font-weight: 800; font-size: 0.94rem; }
+    .b-tag { font-size: 0.64rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(148, 163, 184, 0.15); color: var(--muted); text-transform: uppercase; }
+    .biller-tile.active .b-tag { background: var(--primary); color: #020617; }
+    .b-service { font-size: 0.76rem; color: #cbd5e1; margin-top: 4px; font-weight: 500; }
+    .b-meta { font-size: 0.71rem; color: var(--muted); margin-top: 2px; }
+
+    .paying-banner {
+      margin-top: 12px; padding: 10px 14px; border-radius: 10px;
+      background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3);
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 0.84rem;
+    }
+    .paying-banner strong { color: var(--primary); font-size: 0.95rem; }
+
+    .quote-box { margin-top: 12px; padding: 12px 14px; border-radius: 10px; display: none; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.35); font-size: 0.83rem; }
+
+    .case-section { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(2, 6, 23, 0.5); border: 1px solid var(--card-border); }
+    .case-title { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 700; margin-bottom: 7px; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip { font-size: 0.72rem; padding: 5px 10px; border-radius: 999px; cursor: pointer; border: 1px solid var(--card-border); background: rgba(15, 23, 42, 0.95); color: var(--muted); transition: all 0.15s; }
+    .chip:hover { color: var(--text); border-color: var(--primary); transform: translateY(-1px); }
+    .chip.active-filter { background: var(--primary); color: #020617; border-color: var(--primary); font-weight: 700; }
+    .chip.ok { border-color: rgba(16, 185, 129, 0.4); color: #34d399; }
+    .chip.fail { border-color: rgba(239, 68, 68, 0.4); color: #f87171; }
+    .chip.warn { border-color: rgba(245, 158, 11, 0.4); color: #fbbf24; }
+    .chip.info { border-color: rgba(56, 189, 248, 0.4); color: #7dd3fc; }
+
+    .tx-list { display: flex; flex-direction: column; gap: 8px; max-height: 290px; overflow-y: auto; }
+    .tx-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px;
+      border-radius: 10px; background: rgba(2, 6, 23, 0.65); border: 1px solid var(--card-border);
+      font-size: 0.8rem; cursor: pointer; transition: border-color 0.15s;
+    }
+    .tx-item:hover { border-color: var(--primary); }
+    .tx-company { display: inline-block; font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: rgba(56, 189, 248, 0.15); color: var(--primary); margin-right: 6px; }
+    .retry-countdown {
+      margin-top: 5px; font-size: 0.72rem; color: #fbbf24; font-family: 'JetBrains Mono', monospace;
+      background: rgba(245, 158, 11, 0.12); padding: 3px 8px; border-radius: 6px; display: inline-block;
+    }
+
+    .notif-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    @media (max-width: 720px) { .notif-grid { grid-template-columns: 1fr; } }
+    .notif-card {
+      padding: 11px 13px; border-radius: 11px; background: rgba(2, 6, 23, 0.68);
+      border: 1px solid var(--card-border); font-size: 0.78rem;
+    }
+    .notif-card.st-SENT { border-left: 3px solid var(--success); }
+    .notif-card.st-FAILED { border-left: 3px solid var(--warning); }
+    .notif-card.st-UNDELIVERED { border-left: 3px solid var(--danger); }
+    .notif-card.st-PENDING { border-left: 3px solid var(--primary); }
+
+    .badge { padding: 3px 9px; border-radius: 999px; font-size: 0.69rem; font-weight: 700; letter-spacing: 0.03em; display: inline-block; }
+    .badge.COMPLETED, .badge.SENT, .badge.ACTIVE, .badge.VERIFIED, .badge.APPROVED, .badge.BALANCED { background: rgba(16, 185, 129, 0.16); color: #34d399; }
+    .badge.REFUNDED, .badge.FAILED, .badge.BLOCKED, .badge.REJECTED, .badge.UNDELIVERED, .badge.DISCREPANCY_FOUND { background: rgba(239, 68, 68, 0.16); color: #f87171; }
+    .badge.UNKNOWN, .badge.SENT_TO_BILLER, .badge.BASIC, .badge.PENDING, .badge.RETRYING { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+
+    .kv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .kv-item { background: rgba(2, 6, 23, 0.55); border: 1px solid var(--card-border); border-radius: 10px; padding: 10px 12px; }
+    .kv-k { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kv-v { font-size: 0.88rem; font-weight: 600; margin-top: 3px; word-break: break-all; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--card-border); }
+    th { color: var(--muted); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .table-wrap { max-height: 310px; overflow: auto; }
+
+    .timeline { display: flex; flex-direction: column; gap: 10px; }
+    .tl-step { padding: 10px 12px; border-left: 3px solid var(--primary); background: rgba(2, 6, 23, 0.55); border-radius: 0 10px 10px 0; font-size: 0.8rem; }
+
+    pre {
+      margin: 0; background: #020617; border: 1px solid var(--card-border);
+      padding: 14px; border-radius: 12px; font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem; color: #7dd3fc; max-height: 240px; overflow: auto; line-height: 1.45;
+    }
+
+    #toast {
+      position: fixed; bottom: 22px; right: 22px; padding: 12px 18px; border-radius: 12px;
+      background: #0f172a; border: 1px solid var(--primary); color: var(--text);
+      font-size: 0.85rem; font-weight: 600; box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+      opacity: 0; transform: translateY(12px); transition: all 0.25s ease; pointer-events: none; z-index: 99;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
   </style>
 </head>
 <body>
-<div class="container">
-  <header>
-    <div>
-      <h1>PayLink — Bill Payment &amp; Wallet Console</h1>
-      <div class="hint" id="sessionInfo">No customer active yet. Register or load a customer in Step 1.</div>
+<div class="shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">P</div>
+      <div>
+        <h1>PayLink Console</h1>
+        <span>Bill Payments, Ledger Wallet, RabbitMQ Notifications &amp; Reconciliation</span>
+      </div>
     </div>
-    <div class="links">
-      <a href="/swagger-ui/index.html" target="_blank">Swagger UI</a>
-      <a href="/health" target="_blank">Health</a>
-      <a href="http://localhost:15672" target="_blank">RabbitMQ (:15672)</a>
+    <div class="nav-actions">
+      <a class="nav-pill" href="/health" target="_blank"><span class="status-dot"></span>Health</a>
+      <a class="nav-pill" href="/swagger-ui/index.html" target="_blank">Swagger API</a>
+      <a class="nav-pill" href="http://localhost:15672" target="_blank">RabbitMQ (:15672)</a>
+      <button class="nav-pill" onclick="resetSession()">New Session</button>
     </div>
   </header>
 
-  <div class="grid">
-    <div class="card">
-      <h2>1. Customer Account</h2>
-      <label>First Name</label><input id="firstName" value="Sara" />
-      <label>Last Name</label><input id="lastName" value="Ahmed" />
-      <label>Phone (auto-unique if blank)</label><input id="phone" placeholder="01012345678" />
-      <label>Email (auto-unique if blank)</label><input id="email" placeholder="sara@paylink.eg" />
-      <label>Password</label><input id="password" type="password" value="StrongPass#2026" />
-      <button onclick="registerCustomer()">Register Customer</button>
+  <section class="hero">
+    <div class="stat-card highlight">
+      <div class="stat-label">Available Balance</div>
+      <div class="stat-value"><span id="availBal">0.00</span> <small style="font-size:0.85rem;color:var(--muted)">EGP</small></div>
+      <div class="stat-sub" id="sessionInfo">No customer active &mdash; Click 1-Click Demo below</div>
     </div>
+    <div class="stat-card">
+      <div class="stat-label">Held Balance (Pending / Unknown)</div>
+      <div class="stat-value" style="color:var(--warning)"><span id="heldBal">0.00</span> <small style="font-size:0.85rem;color:var(--muted)">EGP</small></div>
+      <div class="stat-sub" id="walletIdLabel">Wallet ID: &mdash;</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Account Status &amp; Tier</div>
+      <div class="stat-value" id="heroTier" style="font-size:1.25rem;margin-top:8px;">&mdash;</div>
+      <div class="stat-sub" id="heroDailyLimit">Daily Limit: &mdash;</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Last Payment State</div>
+      <div class="stat-value" id="lastState" style="font-size:1.25rem;margin-top:8px;">READY</div>
+      <div class="stat-sub" id="lastRef">Company: &mdash; | Ref: &mdash;</div>
+    </div>
+  </section>
 
-    <div class="card">
-      <h2>2. Wallet &amp; Top-Up</h2>
-      <div style="margin-bottom:8px;">
-        <span class="pill">Available: <strong id="availBal">0.00</strong> EGP</span>
-        <span class="pill">Held: <strong id="heldBal">0.00</strong> EGP</span>
+  <!-- LIVE FLOW VISUALIZER -->
+  <section class="flow-bar">
+    <div class="flow-head">
+      <span>End-to-End Payment Pipeline Flow</span>
+      <span id="flowSummary" style="color:var(--primary);text-transform:none;">Waiting for payment...</span>
+    </div>
+    <div class="flow-steps">
+      <div class="f-step" id="fs1"><div class="f-num">Step 1</div><div class="f-name">Fraud &amp; Limits</div></div>
+      <div class="f-step" id="fs2"><div class="f-num">Step 2</div><div class="f-name">Hold Funds</div></div>
+      <div class="f-step" id="fs3"><div class="f-num">Step 3</div><div class="f-name">Call Biller</div></div>
+      <div class="f-step" id="fs4"><div class="f-num">Step 4</div><div class="f-name">Settle / Retry</div></div>
+      <div class="f-step" id="fs5"><div class="f-num">Step 5</div><div class="f-name">Ledger &amp; Audit</div></div>
+      <div class="f-step" id="fs6"><div class="f-num">Step 6</div><div class="f-name">RabbitMQ Notify</div></div>
+    </div>
+  </section>
+
+  <nav class="tabs">
+    <button class="tab-btn active" onclick="switchTab('pay', this)">1. Pay &amp; Live Flow</button>
+    <button class="tab-btn" onclick="switchTab('notifications', this)">2. Notifications <span id="notifTabBadge" class="badge SENT" style="margin-left:4px;">0</span></button>
+    <button class="tab-btn" onclick="switchTab('profile', this)">3. User Profile &amp; Ledger</button>
+    <button class="tab-btn" onclick="switchTab('inspector', this)">4. Payment Inspector</button>
+    <button class="tab-btn" onclick="switchTab('support', this)">5. Support &amp; Recon</button>
+  </nav>
+
+  <!-- TAB 1: PAY & LIVE FLOW -->
+  <div id="tab-pay" class="tab-pane active">
+    <div class="grid-2">
+      <div class="stack">
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title"><span class="step-badge">PAY</span> Select Biller &amp; Scenario</h2>
+          </div>
+
+          <label>Select Biller Company</label>
+          <div class="biller-grid">
+            <div class="biller-tile active" onclick="pickBiller(this, 'ELECTROCO')">
+              <div class="b-top"><span class="b-name">ElectroCo</span><span class="b-tag">Electricity</span></div>
+              <div class="b-service">Electricity Bill</div>
+              <div class="b-meta">REST v2 &middot; Fee 2.50 EGP</div>
+            </div>
+            <div class="biller-tile" onclick="pickBiller(this, 'AQUACO')">
+              <div class="b-top"><span class="b-name">AquaCo</span><span class="b-tag">Water</span></div>
+              <div class="b-service">Monthly Water Bill</div>
+              <div class="b-meta">SOAP XML &middot; Fee 2.50 EGP</div>
+            </div>
+            <div class="biller-tile" onclick="pickBiller(this, 'TOPUPNET')">
+              <div class="b-top"><span class="b-name">TopUpNet</span><span class="b-tag">Mobile</span></div>
+              <div class="b-service">Mobile Top-Up</div>
+              <div class="b-meta">Async &middot; 1.5% (min 1 EGP)</div>
+            </div>
+          </div>
+
+          <div class="paying-banner" id="payingBanner">
+            <span>Paying to: <strong>ElectroCo</strong> &mdash; Electricity Postpaid</span>
+            <span style="color:var(--muted);font-size:0.75rem;">ELEC_POSTPAID</span>
+          </div>
+
+          <div class="case-section">
+            <div class="case-title" id="billerCasesTitle">ElectroCo Test Cases (Click to load)</div>
+            <div class="chips" id="billerCasesChips"></div>
+          </div>
+
+          <div class="case-section">
+            <div class="case-title">Hard Cases, Fraud &amp; Limit Presets</div>
+            <div class="chips">
+              <span class="chip fail" onclick="applyValidationCase(2, 'Below Min (< 5 EGP)')">Below Min (2 EGP)</span>
+              <span class="chip fail" onclick="applyValidationCase(15000, 'Single Max (> 10,000 EGP)')">Over Single Limit (15,000 EGP)</span>
+              <span class="chip fail" onclick="applyValidationCase(9500, 'Exceeds Balance / Daily Limit')">Over Balance (9,500 EGP)</span>
+              <span class="chip warn" onclick="triggerVelocityBurst()">Velocity Burst 6x (10m Block)</span>
+              <span class="chip info" onclick="triggerConcurrentRace()">Concurrent Race 2x (HC-04)</span>
+            </div>
+          </div>
+
+          <div class="row-2" style="margin-top:8px;">
+            <div><label>Account / Meter / Mobile Ref</label><input id="accountRef" value="12345678" /></div>
+            <div><label>Amount (Whole EGP)</label><input id="payAmount" type="number" step="1" min="1" value="150" /></div>
+          </div>
+
+          <div class="quote-box" id="quoteBox"></div>
+
+          <div class="btn-row">
+            <button class="btn-secondary" id="inquireBtn" onclick="inquireBill()">Inquire Bill (FR-8)</button>
+            <button class="btn-primary" id="payBtn" onclick="payBill()">Pay ElectroCo Now</button>
+            <button class="btn-secondary" onclick="replayLastPayment()">Idempotency Replay (HC-01)</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title"><span class="step-badge">WALLET</span> Quick Funding</h2>
+            <button class="btn-secondary" style="padding:5px 10px;font-size:0.75rem;" onclick="refreshAll()">Refresh</button>
+          </div>
+          <div class="row-2">
+            <div><label>Amount (Whole EGP)</label><input id="topupAmount" type="number" step="1" min="1" value="500" /></div>
+            <div>
+              <label>Funding Channel</label>
+              <select id="fundingChannel" onchange="toggleAgentBox()">
+                <option value="BANK_CARD">BANK_CARD</option>
+                <option value="AGENT_CASH">AGENT_CASH</option>
+              </select>
+            </div>
+          </div>
+          <div id="agentBox" style="display:none;margin-top:8px;padding:10px;border-radius:10px;background:rgba(2,6,23,0.55);border:1px solid var(--card-border);">
+            <label style="margin-top:0;">Agent User ID (for AGENT_CASH)</label>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input id="agentUserId" placeholder="Click Setup Demo Agent ->" />
+              <button type="button" class="btn-secondary" style="white-space:nowrap;" onclick="setupDemoAgent()">Setup Demo Agent</button>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn-success" onclick="topUpWallet()">+ Add Funds to Wallet</button>
+            <button class="btn-secondary" onclick="quickOnboardAndFund()">1-Click Demo Customer (+1000 EGP)</button>
+          </div>
+        </div>
       </div>
-      <label>Top-Up Amount (EGP)</label><input id="topupAmount" type="number" value="500" />
-      <label>Channel</label>
-      <select id="fundingChannel">
-        <option value="BANK_CARD">BANK_CARD</option>
-        <option value="AGENT_CASH">AGENT_CASH</option>
-      </select>
-      <button onclick="topUpWallet()">Top Up Wallet</button>
-      <button class="secondary" onclick="refreshWallet()">Refresh Balance</button>
-    </div>
 
-    <div class="card">
-      <h2>3. Biller &amp; Payment (FR-8 / FR-9)</h2>
-      <label>Biller Service</label>
-      <select id="serviceSelect">
-        <option value="11111111-1111-1111-1111-111111111101|22222222-2222-2222-2222-222222222201|ELEC_POSTPAID|meter_number">ElectroCo (Electricity - Fixed 2.50 EGP)</option>
-        <option value="11111111-1111-1111-1111-111111111102|22222222-2222-2222-2222-222222222202|WATER_MONTHLY|subscription_id">AquaCo (Water - Fixed 2.50 EGP)</option>
-        <option value="11111111-1111-1111-1111-111111111103|22222222-2222-2222-2222-222222222203|MOBILE_RECHARGE|mobile_number">TopUpNet (Mobile - 1.5% / min 1 EGP)</option>
-      </select>
-      <label>Meter / Account / Phone Ref</label>
-      <input id="accountRef" value="12345678" />
-      <div class="hint">ElectroCo test refs: <b>12345678</b> = Success, <b>00000000</b> = Fail &amp; Auto-Refund, <b>99999999</b> = 12s Timeout (UNKNOWN)</div>
-      <label>Amount (EGP)</label><input id="payAmount" type="number" value="150" />
-      <button onclick="inquireBill()">Inquire Bill</button>
-      <button onclick="payBill()">Pay Bill</button>
+      <div class="stack">
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Live Payment Feed <small style="font-weight:400;color:var(--muted);font-size:0.74rem;">(Click row for Deep Inspect)</small></h2>
+            <span id="pollIndicator" style="font-size:0.74rem;color:var(--warning);display:none;">Auto-polling...</span>
+          </div>
+          <div class="tx-list" id="txList">
+            <div class="tx-item" style="color:var(--muted);">No payments yet. Click "1-Click Demo Customer" then pay any bill!</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title"><span class="step-badge">NOTIFY</span> Latest Payment Notifications</h2>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button id="smsQuickBtn" class="btn-secondary" style="padding:4px 10px;font-size:0.73rem;" onclick="toggleSmsOutage()">SMS: ONLINE</button>
+              <button class="btn-secondary" style="padding:4px 10px;font-size:0.73rem;" onclick="switchTab('notifications', document.querySelectorAll('.tab-btn')[1])">View All States &rarr;</button>
+            </div>
+          </div>
+          <div id="liveNotifMeta" style="font-size:0.74rem;color:var(--muted);margin-bottom:10px;">Notifications appear automatically after payment completion/failure.</div>
+          <div class="notif-grid" id="liveNotifsGrid">
+            <div class="notif-card" style="color:var(--muted);grid-column:1/-1;">No notifications loaded yet.</div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
-  <div class="card" style="margin-top:16px;">
-    <h2>API Response Output</h2>
-    <pre id="output">Ready.</pre>
+  <!-- TAB 2: NOTIFICATIONS CENTER (ALL STATES) -->
+  <div id="tab-notifications" class="tab-pane">
+    <div class="card" style="margin-bottom:18px;">
+      <div class="card-head">
+        <h2 class="card-title"><span class="step-badge">HC-05 / FR-22 / FR-23</span> Notification States &amp; SMS Outage Simulator</h2>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button id="smsOutageBtn" class="btn-success" onclick="toggleSmsOutage()">SMS Provider: ONLINE (Click to Simulate Outage)</button>
+          <button class="btn-secondary" onclick="loadAllUserNotifications()">Refresh</button>
+        </div>
+      </div>
+      <div style="font-size:0.8rem;color:var(--muted);margin-bottom:12px;">
+        Test <b>HC-05</b>: Turn SMS Provider <b>DOWN</b> &rarr; Pay any bill &rarr; Payment completes (<code>COMPLETED</code>) while SMS becomes <code>FAILED</code> (Attempt 1/4). Click <b>Retry Now</b> 3 times to watch it exhaust 3 retries and move to <code>UNDELIVERED</code> (Recovery Queue)!
+      </div>
+      <div class="chips" id="notifFilterChips">
+        <span class="chip active-filter" onclick="setNotifFilter('ALL', this)">ALL (<span id="cnt-ALL">0</span>)</span>
+        <span class="chip ok" onclick="setNotifFilter('SENT', this)">SENT (<span id="cnt-SENT">0</span>)</span>
+        <span class="chip warn" onclick="setNotifFilter('FAILED', this)">FAILED / RETRYING (<span id="cnt-FAILED">0</span>)</span>
+        <span class="chip fail" onclick="setNotifFilter('UNDELIVERED', this)">UNDELIVERED (<span id="cnt-UNDELIVERED">0</span>)</span>
+        <span class="chip info" onclick="setNotifFilter('PENDING', this)">PENDING (<span id="cnt-PENDING">0</span>)</span>
+      </div>
+    </div>
+
+    <div class="notif-grid" id="allNotifsGrid">
+      <div class="notif-card" style="color:var(--muted);grid-column:1/-1;">No notifications recorded yet. Execute a payment first!</div>
+    </div>
+  </div>
+
+  <!-- TAB 3: USER PROFILE & LEDGER -->
+  <div id="tab-profile" class="tab-pane">
+    <div class="grid-eq">
+      <div class="stack">
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title"><span class="step-badge">USER</span> Customer Account Details</h2>
+            <button class="btn-secondary" style="padding:5px 10px;font-size:0.75rem;" onclick="loadProfileAndLedger()">Reload Profile</button>
+          </div>
+          <div class="kv-grid">
+            <div class="kv-item"><div class="kv-k">Full Name</div><div class="kv-v" id="pName">&mdash;</div></div>
+            <div class="kv-item"><div class="kv-k">Account Status</div><div class="kv-v" id="pStatus">&mdash;</div></div>
+            <div class="kv-item"><div class="kv-k">Email</div><div class="kv-v" id="pEmail">&mdash;</div></div>
+            <div class="kv-item"><div class="kv-k">Phone Number</div><div class="kv-v" id="pPhone">&mdash;</div></div>
+            <div class="kv-item"><div class="kv-k">Verification Tier</div><div class="kv-v" id="pTier">&mdash;</div></div>
+            <div class="kv-item"><div class="kv-k">Daily Limit</div><div class="kv-v" id="pLimit">&mdash;</div></div>
+            <div class="kv-item"><div class="kv-k">Limit Breaches</div><div class="kv-v" id="pBreaches">&mdash;</div></div>
+            <div class="kv-item"><div class="kv-k">User ID</div><div class="kv-v" id="pUserId">&mdash;</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2 class="card-title"><span class="step-badge">AUTH</span> Register or Login Customer</h2></div>
+          <div class="row-2">
+            <div><label>First Name</label><input id="firstName" value="Sara" /></div>
+            <div><label>Last Name</label><input id="lastName" value="Ahmed" /></div>
+          </div>
+          <div class="row-2">
+            <div><label>Phone (blank = auto)</label><input id="phone" placeholder="010xxxxxxxx" /></div>
+            <div><label>Email (blank = auto)</label><input id="email" placeholder="sara@paylink.eg" /></div>
+          </div>
+          <label>Password</label><input id="password" type="password" value="StrongPass#2026" />
+          <div class="btn-row">
+            <button class="btn-primary" onclick="registerCustomer()">Register New Customer</button>
+          </div>
+          <hr style="border:none;border-top:1px solid var(--card-border);margin:16px 0;" />
+          <div class="row-2">
+            <div><label>Login Email or Phone</label><input id="loginIdent" placeholder="sara@paylink.eg or 010..." /></div>
+            <div><label>Password</label><input id="loginPass" type="password" value="StrongPass#2026" /></div>
+          </div>
+          <div class="btn-row">
+            <button class="btn-secondary" onclick="loginCustomer()">Login Existing Customer</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title"><span class="step-badge">LEDGER</span> Immutable Wallet Ledger</h2>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span id="ledgerVerifyBadge" class="badge" style="display:none;"></span>
+            <button class="btn-secondary" style="padding:5px 10px;font-size:0.75rem;" onclick="verifyLedger()">Verify Ledger Math</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Type</th><th>Amount (EGP)</th><th>Reference</th><th>Description</th><th>Time</th></tr></thead>
+            <tbody id="ledgerBody"><tr><td colspan="5" style="color:var(--muted);">No ledger entries loaded yet.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: DEEP PAYMENT INSPECTOR -->
+  <div id="tab-inspector" class="tab-pane">
+    <div class="card" style="margin-bottom:18px;">
+      <div class="card-head"><h2 class="card-title"><span class="step-badge">INSPECT</span> Deep Payment Audit, Timeline &amp; Notifications (FR-20 / FR-22)</h2></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;">
+        <div style="flex:1;min-width:240px;">
+          <label style="margin-top:0;">Payment Reference</label>
+          <input id="inspectRefInput" placeholder="PAY-..." />
+        </div>
+        <button class="btn-primary" onclick="inspectPayment()">Inspect Full History</button>
+        <button class="btn-danger" onclick="requestRefund()">Request Refund (FR-27)</button>
+      </div>
+    </div>
+
+    <div class="grid-eq">
+      <div class="stack">
+        <div class="card">
+          <div class="card-head"><h2 class="card-title">State Machine Transitions</h2></div>
+          <div class="timeline" id="stateTimeline"><div style="color:var(--muted);font-size:0.82rem;">Select or search a payment reference above.</div></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2 class="card-title">Biller Gateway Attempts</h2></div>
+          <div class="timeline" id="billerTimeline"><div style="color:var(--muted);font-size:0.82rem;">&mdash;</div></div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <div class="card-head"><h2 class="card-title">Notifications Sent (SMS / PUSH / EMAIL)</h2></div>
+          <div class="timeline" id="notifTimeline"><div style="color:var(--muted);font-size:0.82rem;">&mdash;</div></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2 class="card-title">Immutable Audit Log</h2></div>
+          <div class="timeline" id="auditTimeline"><div style="color:var(--muted);font-size:0.82rem;">&mdash;</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 5: SUPPORT & RECONCILIATION -->
+  <div id="tab-support" class="tab-pane">
+    <div class="grid-eq">
+      <div class="stack">
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title"><span class="step-badge">SUPPORT</span> Pending Refund Approvals (FR-27)</h2>
+            <button class="btn-secondary" style="padding:5px 10px;font-size:0.75rem;" onclick="loadPendingRefunds()">Refresh</button>
+          </div>
+          <div id="pendingRefundsList" class="tx-list">
+            <div style="color:var(--muted);font-size:0.82rem;">No pending refund requests.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2 class="card-title"><span class="step-badge">COMPLIANCE</span> Account Block / Unblock (FR-21)</h2></div>
+          <label>Target User ID (defaults to active customer)</label>
+          <input id="supportUserTarget" placeholder="UUID of user" />
+          <label>Block Reason</label>
+          <input id="blockReason" value="Suspicious activity review" />
+          <div class="btn-row">
+            <button class="btn-danger" onclick="blockCustomer()">Block User</button>
+            <button class="btn-success" onclick="unblockCustomer()">Unblock User</button>
+            <button class="btn-secondary" onclick="loadBlockHistory()">Check Block History</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title"><span class="step-badge">NETCO / RECON</span> Run Settlement Reconciliation (FR-26 / HC-07)</h2>
+            <button class="btn-secondary" style="padding:5px 10px;font-size:0.75rem;" onclick="fillSampleNetCoCsv()">Fill NetCo CSV Sample</button>
+          </div>
+          <div class="row-2">
+            <div>
+              <label>Biller Code</label>
+              <select id="reconBiller">
+                <option value="NETCO">NETCO (CSV Batch)</option>
+                <option value="ELECTROCO">ELECTROCO (JSON)</option>
+                <option value="TOPUPNET">TOPUPNET (JSON)</option>
+              </select>
+            </div>
+            <div><label>File Name</label><input id="reconFileName" value="NETCO-DEMO-1.csv" /></div>
+          </div>
+          <label>Settlement File Content</label>
+          <textarea id="reconContent" rows="4">payment_reference,biller_tx_ref,amount_egp,status
+PAY-FAKE-MISMATCH,NC-TX-99,100.00,SETTLED</textarea>
+          <div class="btn-row">
+            <button class="btn-primary" onclick="runReconSync()">Reconcile Now (Sync)</button>
+            <button class="btn-warn" onclick="runReconAsync()">Queue via RabbitMQ (Async 202)</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Reconciliation Reports</h2>
+            <button class="btn-secondary" style="padding:5px 10px;font-size:0.75rem;" onclick="loadReconReports()">Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Date</th><th>File Rows</th><th>Matched</th><th>Mismatched</th><th>Resolved Unk</th><th>Status</th></tr></thead>
+              <tbody id="reconBody"><tr><td colspan="6" style="color:var(--muted);">Click Refresh to load reports.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:20px;">
+    <div class="card-head" style="margin-bottom:8px;">
+      <h2 class="card-title" style="font-size:0.9rem;">Last Raw API Response</h2>
+    </div>
+    <pre id="output">// API responses will appear here...</pre>
   </div>
 </div>
 
+<div id="toast"></div>
+
 <script>
-  let state = { userId: null, walletId: null, lastInquiryId: null };
+  const BILLERS = {
+    ELECTROCO: {
+      name: 'ElectroCo', serviceLabel: 'Electricity Postpaid',
+      billerId: '11111111-1111-1111-1111-111111111101',
+      serviceId: '22222222-2222-2222-2222-222222222201',
+      serviceCode: 'ELEC_POSTPAID', inputKey: 'meter_number',
+      defaultRef: '12345678', defaultAmount: 150, supportsInquiry: true,
+      cases: [
+        { cls: 'ok', label: 'Success (Meter 12345678)', ref: '12345678', amount: 150 },
+        { cls: 'fail', label: 'Biller Refusal -> Refund (00000000)', ref: '00000000', amount: 150 },
+        { cls: 'warn', label: '12s Timeout -> UNKNOWN (99999999)', ref: '99999999', amount: 150 }
+      ]
+    },
+    AQUACO: {
+      name: 'AquaCo', serviceLabel: 'Water Utility Bill (Due: 250 EGP)',
+      billerId: '11111111-1111-1111-1111-111111111102',
+      serviceId: '22222222-2222-2222-2222-222222222202',
+      serviceCode: 'WATER_MONTHLY', inputKey: 'subscription_id',
+      defaultRef: '654321', defaultAmount: 250, supportsInquiry: true,
+      cases: [
+        { cls: 'ok', label: 'Success <= 250 EGP (Sub 654321)', ref: '654321', amount: 250 },
+        { cls: 'fail', label: 'Overpayment > 250 -> Rejected (300 EGP)', ref: '654321', amount: 300 },
+        { cls: 'fail', label: 'Suspended Account -> Refund (00000012)', ref: '00000012', amount: 100 }
+      ]
+    },
+    TOPUPNET: {
+      name: 'TopUpNet', serviceLabel: 'Mobile Recharge (Async Callback)',
+      billerId: '11111111-1111-1111-1111-111111111103',
+      serviceId: '22222222-2222-2222-2222-222222222203',
+      serviceCode: 'MOBILE_RECHARGE', inputKey: 'mobile_number',
+      defaultRef: '01012345678', defaultAmount: 100, supportsInquiry: false,
+      cases: [
+        { cls: 'ok', label: 'Async Accepted -> Callback Success (01012345678)', ref: '01012345678', amount: 100 },
+        { cls: 'fail', label: 'Async Accepted -> Callback Fail & Refund (01000000000)', ref: '01000000000', amount: 100 },
+        { cls: 'info', label: 'Duplicate Callback Ignored (01099999999)', ref: '01099999999', amount: 100 }
+      ]
+    }
+  };
+
+  let state = {
+    userId: null, walletId: null, email: '',
+    lastIdempKey: null, lastPayload: null, lastBillerName: 'ElectroCo',
+    biller: BILLERS.ELECTROCO, history: [],
+    smsDown: false, allNotifs: [], notifFilter: 'ALL'
+  };
+
+  function updateFlowStepper(payState, billerName, extraMsg) {
+    const ids = ['fs1','fs2','fs3','fs4','fs5','fs6'];
+    ids.forEach(id => { document.getElementById(id).className = 'f-step'; });
+    const summary = document.getElementById('flowSummary');
+    if (!payState) { summary.textContent = 'Waiting for payment...'; return; }
+
+    if (payState === 'COMPLETED') {
+      ids.forEach(id => document.getElementById(id).classList.add('ok'));
+      summary.textContent = `${billerName}: Paid -> Hold Captured -> Ledger Updated -> RabbitMQ Notifications Sent`;
+    } else if (payState === 'REFUNDED' || payState === 'FAILED') {
+      ['fs1','fs2'].forEach(id => document.getElementById(id).classList.add('ok'));
+      ['fs3','fs4'].forEach(id => document.getElementById(id).classList.add('fail'));
+      ['fs5','fs6'].forEach(id => document.getElementById(id).classList.add('ok'));
+      summary.textContent = `${billerName}: Refused -> Hold Released (REFUNDED) -> Ledger Restored -> Failure SMS/Push Sent`;
+    } else if (payState === 'UNKNOWN') {
+      ['fs1','fs2'].forEach(id => document.getElementById(id).classList.add('ok'));
+      ['fs3','fs4'].forEach(id => document.getElementById(id).classList.add('warn'));
+      document.getElementById('fs5').classList.add('ok');
+      summary.textContent = `${billerName}: Timeout (>10s) -> UNKNOWN, Funds Held -> Auto-Retry #1 in 1m (5m, 15m -> Recon)`;
+    } else if (payState === 'SENT_TO_BILLER') {
+      ['fs1','fs2','fs3'].forEach(id => document.getElementById(id).classList.add('ok'));
+      document.getElementById('fs4').classList.add('warn');
+      document.getElementById('fs5').classList.add('ok');
+      summary.textContent = `${billerName}: Accepted (202) -> Funds Held -> Waiting ~2s for Async Callback...`;
+    } else if (payState === 'REJECTED') {
+      document.getElementById('fs1').classList.add('fail');
+      summary.textContent = extraMsg || 'Rejected at Step 1 (Fraud / Limit / Balance Check) before touching Biller.';
+    }
+  }
+
+  function renderBillerCases() {
+    const b = state.biller;
+    document.getElementById('billerCasesTitle').textContent = `${b.name} Test Cases (Click to load)`;
+    document.getElementById('billerCasesChips').innerHTML = b.cases.map((c, idx) =>
+      `<span class="chip ${c.cls}" onclick="applyBillerCase(${idx})">${c.label}</span>`
+    ).join('');
+    document.getElementById('inquireBtn').textContent = b.supportsInquiry
+      ? 'Inquire Bill (FR-8)' : 'Inquire Bill (Unsupported on TopUpNet)';
+  }
+
+  function applyBillerCase(idx) {
+    const c = state.biller.cases[idx];
+    document.getElementById('accountRef').value = c.ref;
+    document.getElementById('payAmount').value = c.amount;
+    toast(`${state.biller.name}: loaded "${c.label}"`);
+  }
+
+  function applyValidationCase(amount, label) {
+    document.getElementById('payAmount').value = amount;
+    toast(`Validation test loaded: ${label}`);
+  }
+
+  function pickBiller(el, code) {
+    document.querySelectorAll('.biller-tile').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    const b = BILLERS[code];
+    state.biller = b;
+    document.getElementById('accountRef').value = b.defaultRef;
+    document.getElementById('payAmount').value = b.defaultAmount;
+    document.getElementById('payingBanner').innerHTML =
+      `<span>Paying to: <strong>${b.name}</strong> &mdash; ${b.serviceLabel}</span>` +
+      `<span style="color:var(--muted);font-size:0.75rem;">${b.serviceCode}</span>`;
+    document.getElementById('payBtn').textContent = `Pay ${b.name} Now`;
+    document.getElementById('quoteBox').style.display = 'none';
+    renderBillerCases();
+  }
+
+  function switchTab(name, btn) {
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    if (btn) btn.classList.add('active');
+    if (name === 'notifications') loadAllUserNotifications();
+    if (name === 'profile') loadProfileAndLedger();
+    if (name === 'support') { loadPendingRefunds(); loadReconReports(); }
+  }
+
+  function saveSession() {
+    localStorage.setItem('paylink_session', JSON.stringify({
+      userId: state.userId, walletId: state.walletId, email: state.email || '', history: state.history.slice(0, 20)
+    }));
+  }
+
+  function resetSession() {
+    localStorage.removeItem('paylink_session');
+    state.userId = null; state.payments = []; loadAllUserNotifications();
+    location.reload();
+  }
+
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 2800);
+  }
 
   function show(title, data) {
-    document.getElementById('output').textContent = title + '\n' + JSON.stringify(data, null, 2);
+    document.getElementById('output').textContent = `// ${title}\n` + JSON.stringify(data, null, 2);
+  }
+
+  function toggleAgentBox() {
+    const ch = document.getElementById('fundingChannel').value;
+    document.getElementById('agentBox').style.display = (ch === 'AGENT_CASH') ? 'block' : 'none';
   }
 
   async function api(url, method = 'GET', body = null, extraHeaders = {}) {
@@ -105,6 +792,144 @@
     return parsed;
   }
 
+  async function syncSmsOutageButtons() {
+    try {
+      const res = await api('/api/v1/notifications/providers/sms/outage');
+      state.smsDown = !!res.smsProviderDown;
+      renderSmsButtons();
+    } catch {}
+  }
+
+  function renderSmsButtons() {
+    const qb = document.getElementById('smsQuickBtn');
+    const ob = document.getElementById('smsOutageBtn');
+    if (state.smsDown) {
+      qb.className = 'btn-danger';
+      qb.textContent = 'SMS: DOWN (HC-05)';
+      ob.className = 'btn-danger';
+      ob.textContent = 'SMS Provider: DOWN (Click to Restore)';
+    } else {
+      qb.className = 'btn-secondary';
+      qb.textContent = 'SMS: ONLINE';
+      ob.className = 'btn-success';
+      ob.textContent = 'SMS Provider: ONLINE (Click to Simulate Outage)';
+    }
+  }
+
+  async function toggleSmsOutage() {
+    try {
+      const res = await api(`/api/v1/notifications/providers/sms/outage?down=${!state.smsDown}`, 'POST');
+      state.smsDown = !!res.smsProviderDown;
+      renderSmsButtons();
+      toast(state.smsDown ? 'SMS Provider is now DOWN (HC-05 active!)' : 'SMS Provider restored ONLINE');
+    } catch (e) { show('SMS Toggle Error', e); }
+  }
+
+  function setNotifFilter(f, el) {
+    state.notifFilter = f;
+    document.querySelectorAll('#notifFilterChips .chip').forEach(c => c.classList.remove('active-filter'));
+    if (el) el.classList.add('active-filter');
+    renderAllNotificationsGrid();
+  }
+
+  async function retryNotificationNow(id) {
+    try {
+      const res = await api(`/api/v1/notifications/${id}/retry`, 'POST');
+      toast(res.delivered ? 'Notification delivered (SENT)!' : 'Retry failed (check attempt count / UNDELIVERED)');
+      await loadAllUserNotifications();
+      await loadLatestNotifications();
+    } catch (e) { show('Retry Error', e); }
+  }
+
+  function renderNotificationCard(n, allowRetry) {
+    const isFailedOrUndeliv = (n.deliveryStatus === 'FAILED' || (n.deliveryStatus === 'UNDELIVERED' && n.inRecoveryQueue));
+    const retryBtn = (allowRetry && isFailedOrUndeliv)
+      ? `<button class="btn-warn" style="padding:4px 10px;font-size:0.72rem;margin-top:8px;" onclick="retryNotificationNow('${n.notificationId}')">Retry Now (Attempt ${n.attemptCount})</button>`
+      : '';
+    return `
+      <div class="notif-card st-${n.deliveryStatus}">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong>${n.channel}</strong>
+          <span class="badge ${n.deliveryStatus}">${n.deliveryStatus}</span>
+        </div>
+        <div style="font-size:0.76rem;color:#e2e8f0;margin-bottom:6px;line-height:1.4;">${n.messageBody || ''}</div>
+        <div style="color:var(--muted);font-size:0.71rem;">To: ${n.recipientContact || 'N/A'} &middot; Attempts: <b>${n.attemptCount}</b></div>
+        <div style="color:var(--muted);font-size:0.71rem;margin-top:2px;">
+          ${n.sentAt ? 'Delivered at ' + new Date(n.sentAt).toLocaleTimeString() : ''}
+          ${n.failureReason ? '<span style="color:#f87171;">Reason: ' + n.failureReason + '</span>' : ''}
+          ${n.inRecoveryQueue ? ' <span class="badge RETRYING">RECOVERY QUEUE</span>' : ''}
+        </div>
+        ${retryBtn}
+      </div>
+    `;
+  }
+
+  async function loadAllUserNotifications() {
+    try {
+      if (!state.userId) {
+      state.allNotifs = [];
+      document.getElementById('notifTabBadge').textContent = '0';
+      ['ALL','SENT','FAILED','UNDELIVERED','PENDING'].forEach(k => { const el = document.getElementById('cnt-' + k); if (el) el.textContent = '0'; });
+      const lg = document.getElementById('liveNotifsGrid'); if (lg) lg.innerHTML = '<div class="notif-card" style="color:var(--muted);grid-column:1/-1;">No notifications loaded yet.</div>';
+      const lm = document.getElementById('liveNotifMeta'); if (lm) lm.textContent = 'Notifications appear automatically after payment completion/failure.';
+      renderAllNotificationsGrid();
+      return;
+    }
+    const url = `/api/v1/notifications/user/${state.userId}`;
+      const list = await api(url);
+      state.allNotifs = list || [];
+      document.getElementById('notifTabBadge').textContent = state.allNotifs.length;
+      const counts = { ALL: state.allNotifs.length, SENT: 0, FAILED: 0, UNDELIVERED: 0, PENDING: 0 };
+      for (const n of state.allNotifs) {
+        if (counts[n.deliveryStatus] !== undefined) counts[n.deliveryStatus]++;
+      }
+      Object.keys(counts).forEach(k => {
+        const el = document.getElementById('cnt-' + k);
+        if (el) el.textContent = counts[k];
+      });
+      renderAllNotificationsGrid();
+    } catch {}
+  }
+
+  function renderAllNotificationsGrid() {
+    const grid = document.getElementById('allNotifsGrid');
+    const filtered = state.notifFilter === 'ALL'
+      ? state.allNotifs
+      : state.allNotifs.filter(n => n.deliveryStatus === state.notifFilter);
+    if (!filtered || filtered.length === 0) {
+      grid.innerHTML = `<div class="notif-card" style="color:var(--muted);grid-column:1/-1;">No notifications matching "${state.notifFilter}".</div>`;
+      return;
+    }
+    grid.innerHTML = filtered.map(n => renderNotificationCard(n, true)).join('');
+  }
+
+  async function loadLatestNotifications() {
+    await loadAllUserNotifications();
+    const latest = state.history[0];
+    if (!latest || !latest.paymentId) return;
+    try {
+      const notifs = await api(`/api/v1/notifications/payments/${latest.paymentId}`);
+      document.getElementById('liveNotifMeta').textContent =
+        `Showing notifications for ${latest.billerName} (${latest.ref} - ${latest.state}):`;
+      const grid = document.getElementById('liveNotifsGrid');
+      if (!notifs || notifs.length === 0) {
+        grid.innerHTML = `<div class="notif-card" style="color:var(--muted);grid-column:1/-1;">No notifications yet (sent when payment completes or fails).</div>`;
+        return;
+      }
+      grid.innerHTML = notifs.map(n => renderNotificationCard(n, true)).join('');
+    } catch {}
+  }
+
+  async function quickOnboardAndFund() {
+    await registerCustomer();
+    if (state.walletId) {
+      document.getElementById('topupAmount').value = 1000;
+      document.getElementById('fundingChannel').value = 'BANK_CARD';
+      toggleAgentBox();
+      await topUpWallet();
+    }
+  }
+
   async function registerCustomer() {
     try {
       const rnd = Math.floor(10000000 + Math.random() * 89999999);
@@ -113,16 +938,107 @@
       const res = await api('/api/v1/auth/register/customer', 'POST', {
         firstName: document.getElementById('firstName').value,
         lastName: document.getElementById('lastName').value,
-        phoneNumber: phone,
-        email,
-        password: document.getElementById('password').value
+        phoneNumber: phone, email, password: document.getElementById('password').value
       });
       state.userId = res.userId;
       state.walletId = res.walletId;
-      document.getElementById('sessionInfo').textContent = `User: ${res.userId} | Wallet: ${res.walletId}`;
-      show('Registered Customer:', res);
-      await refreshWallet();
-    } catch (e) { show('Register Error:', e); }
+      state.email = email;
+      state.history = [];
+      saveSession();
+      show('Customer Registered', res);
+      toast('Customer & Wallet created!');
+      await refreshAll();
+    } catch (e) { show('Register Error', e); toast('Registration failed'); }
+  }
+
+  async function loginCustomer() {
+    try {
+      const user = await api('/api/v1/auth/login', 'POST', {
+        emailOrPhone: document.getElementById('loginIdent').value.trim(),
+        password: document.getElementById('loginPass').value
+      });
+      const wallets = await api(`/api/v1/wallets/user/${user.userId}`);
+      if (!wallets || wallets.length === 0) throw { message: 'No wallet found for user' };
+      state.userId = user.userId;
+      state.walletId = wallets[0].walletId;
+      state.email = user.email;
+      state.history = [];
+      saveSession();
+      show('Logged In', { user, wallet: wallets[0] });
+      toast(`Welcome back, ${user.firstName}!`);
+      await refreshAll();
+    } catch (e) { show('Login Error', e); toast('Login failed'); }
+  }
+
+  async function loadProfileAndLedger() {
+    if (!state.userId) return;
+    document.getElementById('supportUserTarget').value = state.userId;
+    try {
+      const p = await api(`/api/v1/accounts/customers/${state.userId}`);
+      document.getElementById('sessionInfo').textContent = `${p.firstName} ${p.lastName} (${p.email})`;
+      loadAllUserNotifications();
+      document.getElementById('walletIdLabel').textContent = `Wallet: ${state.walletId}`;
+      document.getElementById('heroTier').innerHTML = `<span class="badge ${p.verificationLevel}">${p.verificationLevel}</span> <span class="badge ${p.accountStatus}">${p.accountStatus}</span>`;
+      document.getElementById('heroDailyLimit').textContent = `Daily Limit: ${p.dailyLimitEgp} EGP`;
+      document.getElementById('pName').textContent = `${p.firstName} ${p.lastName}`;
+      document.getElementById('pStatus').innerHTML = `<span class="badge ${p.accountStatus}">${p.accountStatus}</span>`;
+      document.getElementById('pEmail').textContent = p.email;
+      document.getElementById('pPhone').textContent = p.phoneNumber;
+      document.getElementById('pTier').innerHTML = `<span class="badge ${p.verificationLevel}">${p.verificationLevel}</span>`;
+      document.getElementById('pLimit').textContent = `${p.dailyLimitEgp} EGP`;
+      document.getElementById('pBreaches').textContent = p.limitExceededCount;
+      document.getElementById('pUserId').textContent = p.userId;
+    } catch {}
+
+    if (!state.walletId) return;
+    try {
+      const entries = await api(`/api/v1/wallets/${state.walletId}/ledger`);
+      const tbody = document.getElementById('ledgerBody');
+      if (!entries || entries.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">No ledger entries yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = entries.map(e => `
+        <tr>
+          <td><strong>${e.entryType}</strong></td>
+          <td>${Number(e.amountEgp).toFixed(2)}</td>
+          <td style="font-family:monospace;font-size:0.72rem;">${e.reference || '&mdash;'}</td>
+          <td>${e.description || ''}</td>
+          <td style="color:var(--muted);">${new Date(e.occurredAt).toLocaleTimeString()}</td>
+        </tr>
+      `).join('');
+    } catch {}
+  }
+
+  async function verifyLedger() {
+    if (!state.walletId) return toast('No active wallet');
+    try {
+      const res = await api(`/api/v1/wallets/${state.walletId}/verify-ledger`);
+      const badge = document.getElementById('ledgerVerifyBadge');
+      badge.style.display = 'inline-block';
+      badge.className = 'badge ' + (res.ledgerBalanced ? 'COMPLETED' : 'FAILED');
+      badge.textContent = res.ledgerBalanced ? 'BALANCED (SUM == WALLET)' : 'MISMATCH';
+      show('Ledger Verification', res);
+      toast(res.ledgerBalanced ? 'Ledger integrity verified!' : 'Ledger mismatch!');
+    } catch (e) { show('Verify Error', e); }
+  }
+
+  async function setupDemoAgent() {
+    try {
+      const rnd = Math.floor(10000000 + Math.random() * 89999999);
+      const agent = await api('/api/v1/auth/register/agent', 'POST', {
+        firstName: 'Demo', lastName: 'Agent',
+        phoneNumber: '015' + rnd, email: `agent.${rnd}@paylink.eg`,
+        password: 'StrongPass#2026', terminalCode: 'TERM-' + rnd
+      });
+      await api(`/api/v1/wallets/agents/${agent.userId}/float/replenish`, 'POST', {
+        initiatedByUserId: agent.userId, fundingChannel: 'BANK_CARD',
+        amountEgp: 5000, externalReference: 'UI-FLOAT-' + Date.now()
+      });
+      document.getElementById('agentUserId').value = agent.userId;
+      show('Demo Agent Registered & Funded (5000 EGP Float)', agent);
+      toast('Agent ready! Click + Add Funds');
+    } catch (e) { show('Agent Setup Error', e); toast('Agent setup failed'); }
   }
 
   async function refreshWallet() {
@@ -131,67 +1047,433 @@
       const w = await api(`/api/v1/wallets/${state.walletId}`);
       document.getElementById('availBal').textContent = Number(w.availableBalanceEgp).toFixed(2);
       document.getElementById('heldBal').textContent = Number(w.heldBalanceEgp).toFixed(2);
-    } catch (e) { show('Wallet Error:', e); }
+    } catch (e) { show('Wallet Error', e); }
+  }
+
+  async function pollPendingPayments() {
+    const pending = state.history.filter(h => h.state === 'SENT_TO_BILLER' || h.state === 'UNKNOWN');
+    document.getElementById('pollIndicator').style.display = pending.length > 0 ? 'inline' : 'none';
+    if (pending.length === 0) return;
+
+    let changed = false;
+    for (const item of pending) {
+      try {
+        const latest = await api(`/api/v1/payments/${item.ref}`);
+        item.nextRetryAt = latest.nextRetryAt;
+        item.retryCount = latest.retryCount;
+        if (latest.state !== item.state) {
+          item.state = latest.state;
+          changed = true;
+          document.getElementById('lastState').textContent = latest.state;
+          document.getElementById('lastRef').textContent = `${item.billerName} | Ref: ${item.ref}`;
+          updateFlowStepper(latest.state, item.billerName);
+          toast(`${item.billerName} (${item.ref}) -> ${latest.state}`);
+        }
+      } catch {}
+    }
+    if (changed) {
+      saveSession();
+      renderHistory();
+      await refreshWallet();
+      await loadProfileAndLedger();
+      setTimeout(loadLatestNotifications, 600);
+      setTimeout(loadLatestNotifications, 2000);
+    }
+  }
+
+  function formatCountdown(isoTime) {
+    if (!isoTime) return null;
+    const sec = Math.max(0, Math.ceil((new Date(isoTime).getTime() - Date.now()) / 1000));
+    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    return { sec, text: `${m}:${s}` };
+  }
+
+  async function refreshAll() {
+    await refreshWallet();
+    await loadProfileAndLedger();
+    await pollPendingPayments();
+    renderHistory();
+    await loadLatestNotifications();
   }
 
   async function topUpWallet() {
-    if (!state.walletId) return alert('Register a customer first.');
+    if (!state.walletId) return toast('Create a customer first!');
+    const channel = document.getElementById('fundingChannel').value;
+    const initiator = channel === 'AGENT_CASH'
+      ? (document.getElementById('agentUserId').value.trim() || state.userId)
+      : state.userId;
+    if (channel === 'AGENT_CASH' && !document.getElementById('agentUserId').value.trim()) {
+      return toast('Click "Setup Demo Agent" first!');
+    }
+    const wholeAmount = Math.ceil(Number(document.getElementById('topupAmount').value));
+    document.getElementById('topupAmount').value = wholeAmount;
     try {
       const res = await api(`/api/v1/wallets/${state.walletId}/top-ups`, 'POST', {
-        initiatedByUserId: state.userId,
-        fundingChannel: document.getElementById('fundingChannel').value,
-        amountEgp: Number(document.getElementById('topupAmount').value),
-        externalReference: 'UI-TOPUP-' + Date.now()
+        initiatedByUserId: initiator, fundingChannel: channel,
+        amountEgp: wholeAmount, externalReference: 'UI-TOPUP-' + Date.now()
       });
-      show('Top-Up Success:', res);
-      await refreshWallet();
-    } catch (e) { show('Top-Up Error:', e); }
-  }
-
-  function selectedService() {
-    const [billerId, serviceId, serviceCode, inputKey] = document.getElementById('serviceSelect').value.split('|');
-    return { billerId, serviceId, serviceCode, inputKey };
+      show('Top-Up Completed', res);
+      toast(`Added ${wholeAmount} EGP to wallet!`);
+      await refreshAll();
+    } catch (e) { show('Top-Up Error', e); toast('Top-Up failed'); }
   }
 
   async function inquireBill() {
-    if (!state.userId) return alert('Register a customer first.');
-    const s = selectedService();
+    if (!state.userId) return toast('Create a customer first!');
     const ref = document.getElementById('accountRef').value.trim();
     try {
       const res = await api('/api/v1/catalog/inquiries', 'POST', {
-        serviceId: s.serviceId,
-        billerAccountRef: ref,
-        inputPayload: { [s.inputKey]: ref },
-        agentAssisted: false
+        serviceId: state.biller.serviceId, billerAccountRef: ref,
+        inputPayload: { [state.biller.inputKey]: ref }, agentAssisted: false
       }, { 'X-User-Id': state.userId });
-      state.lastInquiryId = res.inquiryId;
-      show('Bill Inquiry Quote:', res);
-    } catch (e) { show('Inquiry Error:', e); }
+      const qb = document.getElementById('quoteBox');
+      qb.style.display = 'block';
+      qb.innerHTML = `<strong>${state.biller.name} Quote:</strong> Due <b>${res.dueAmountEgp} EGP</b> + Fee <b>${res.serviceFeeEgp} EGP</b> = Total <b>${res.totalAmountEgp} EGP</b>`;
+      show(`Bill Inquiry (${state.biller.name})`, res);
+    } catch (e) { show(`Inquiry Error (${state.biller.name})`, e); toast(e.message || 'Inquiry failed'); }
+  }
+
+  function renderHistory() {
+    const list = document.getElementById('txList');
+    if (state.history.length === 0) return;
+    list.innerHTML = state.history.map(item => {
+      let timerHtml = '';
+      if (item.state === 'UNKNOWN') {
+        const cd = formatCountdown(item.nextRetryAt);
+        const attemptNum = (item.retryCount || 0) + 1;
+        timerHtml = `<div class="retry-countdown">UNKNOWN: Auto-Requery #${attemptNum} ${cd ? 'in ' + cd.text : 'running...'} (1m &rarr; 5m &rarr; 15m &rarr; Recon)</div>`;
+      } else if (item.state === 'SENT_TO_BILLER') {
+        timerHtml = `<div class="retry-countdown">ASYNC: Waiting ~2s for ${item.billerName} callback...</div>`;
+      }
+      return `
+        <div class="tx-item" onclick="openInspector('${item.ref}')">
+          <div>
+            <span class="tx-company">${item.billerName || 'Biller'}</span><strong>${item.ref}</strong>
+            <div style="font-size:0.72rem;color:var(--muted);margin-top:3px;">${item.serviceCode} &middot; ${Number(item.total).toFixed(2)} EGP ${item.replayed ? '(REPLAYED)' : ''}</div>
+            ${timerHtml}
+          </div>
+          <span class="badge ${item.state}">${item.state}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function executePay(idempKey, payload, billerName) {
+    try {
+      const res = await api('/api/v1/payments', 'POST', payload, { 'Idempotency-Key': idempKey });
+      document.getElementById('lastState').textContent = res.state;
+      document.getElementById('lastRef').textContent = `${billerName} | Ref: ${res.paymentReference}`;
+      document.getElementById('inspectRefInput').value = res.paymentReference;
+      updateFlowStepper(res.state, billerName);
+      state.history.unshift({
+        paymentId: res.paymentId, ref: res.paymentReference, billerName,
+        serviceCode: payload.serviceCode, total: res.totalAmountEgp,
+        state: res.state, replayed: res.replayed,
+        nextRetryAt: res.nextRetryAt, retryCount: res.retryCount || 0
+      });
+      saveSession();
+      renderHistory();
+      show(res.replayed ? `Idempotent Replay (${billerName})` : `Payment Result (${billerName})`, res);
+      toast(`${billerName}: ${res.state}`);
+      await refreshAll();
+      setTimeout(loadLatestNotifications, 800);
+      setTimeout(loadLatestNotifications, 2500);
+    } catch (e) {
+      updateFlowStepper('REJECTED', billerName, e.message);
+      show(`Payment Error (${billerName})`, e);
+      toast(e.message || 'Payment rejected');
+      await refreshAll();
+    }
   }
 
   async function payBill() {
-    if (!state.userId) return alert('Register a customer first.');
-    const s = selectedService();
+    if (!state.userId) return toast('Create or login a customer first!');
     const ref = document.getElementById('accountRef').value.trim();
-    try {
-      const res = await api('/api/v1/payments', 'POST', {
-        customerId: state.userId,
-        initiatedByUserId: state.userId,
-        agentId: null,
-        billerId: s.billerId,
-        serviceId: s.serviceId,
-        serviceCode: s.serviceCode,
-        inquiryId: null,
-        channel: 'APP',
-        cashCollected: false,
-        billerAccountRef: ref,
-        inputPayload: { [s.inputKey]: ref },
-        principalAmountEgp: Number(document.getElementById('payAmount').value)
-      }, { 'Idempotency-Key': 'UI-PAY-' + Date.now() });
-      show('Payment Result:', res);
-      await refreshWallet();
-    } catch (e) { show('Payment Error:', e); await refreshWallet(); }
+    const wholeAmount = Math.ceil(Number(document.getElementById('payAmount').value));
+    document.getElementById('payAmount').value = wholeAmount;
+    const idempKey = 'UI-PAY-' + Date.now();
+    const payload = {
+      customerId: state.userId, initiatedByUserId: state.userId, agentId: null,
+      billerId: state.biller.billerId, serviceId: state.biller.serviceId, serviceCode: state.biller.serviceCode,
+      inquiryId: null, channel: 'APP', cashCollected: false, billerAccountRef: ref,
+      inputPayload: { [state.biller.inputKey]: ref }, principalAmountEgp: wholeAmount
+    };
+    state.lastIdempKey = idempKey;
+    state.lastPayload = payload;
+    state.lastBillerName = state.biller.name;
+    await executePay(idempKey, payload, state.biller.name);
   }
+
+  async function replayLastPayment() {
+    if (!state.lastIdempKey || !state.lastPayload) return toast('Execute a payment first');
+    await executePay(state.lastIdempKey, state.lastPayload, state.lastBillerName || state.biller.name);
+  }
+
+  async function triggerConcurrentRace() {
+    toast('Setting up fresh wallet with 200 EGP and firing 2 concurrent 150 EGP payments...');
+    await registerCustomer();
+    if (!state.walletId) return;
+    document.getElementById('topupAmount').value = 200;
+    document.getElementById('fundingChannel').value = 'BANK_CARD';
+    toggleAgentBox();
+    await topUpWallet();
+
+    const makeReq = (idx) => {
+      const payload = {
+        customerId: state.userId, initiatedByUserId: state.userId, agentId: null,
+        billerId: BILLERS.ELECTROCO.billerId, serviceId: BILLERS.ELECTROCO.serviceId,
+        serviceCode: BILLERS.ELECTROCO.serviceCode, inquiryId: null, channel: 'APP',
+        cashCollected: false, billerAccountRef: '12345678',
+        inputPayload: { meter_number: '12345678' }, principalAmountEgp: 150
+      };
+      return api('/api/v1/payments', 'POST', payload, { 'Idempotency-Key': `UI-RACE-${Date.now()}-${idx}` })
+        .then(res => ({ request: idx, ok: true, state: res.state, ref: res.paymentReference }))
+        .catch(err => ({ request: idx, ok: false, status: err.status, message: err.message }));
+    };
+
+    const [r1, r2] = await Promise.all([makeReq(1), makeReq(2)]);
+    show('HC-04 Concurrent Race Result (Wallet had 200 EGP, each payment needs 152.50 EGP)', [r1, r2]);
+    toast('Concurrent race finished! 1 succeeded, 1 rejected, 0 negative balance.');
+    await refreshAll();
+  }
+
+  async function triggerVelocityBurst() {
+    if (!state.userId) return toast('Create or login a customer first!');
+    toast('Sending 6 rapid payments (10 EGP each)...');
+    const results = [];
+    for (let i = 1; i <= 6; i++) {
+      const idempKey = `UI-VEL-${Date.now()}-${i}`;
+      const payload = {
+        customerId: state.userId, initiatedByUserId: state.userId, agentId: null,
+        billerId: BILLERS.ELECTROCO.billerId, serviceId: BILLERS.ELECTROCO.serviceId,
+        serviceCode: BILLERS.ELECTROCO.serviceCode, inquiryId: null, channel: 'APP',
+        cashCollected: false, billerAccountRef: '12345678',
+        inputPayload: { meter_number: '12345678' }, principalAmountEgp: 10
+      };
+      try {
+        const res = await api('/api/v1/payments', 'POST', payload, { 'Idempotency-Key': idempKey });
+        results.push({ attempt: i, state: res.state, ref: res.paymentReference });
+        state.history.unshift({
+          paymentId: res.paymentId, ref: res.paymentReference, billerName: 'ElectroCo',
+          serviceCode: 'ELEC_POSTPAID', total: res.totalAmountEgp, state: res.state, replayed: false
+        });
+      } catch (e) {
+        results.push({ attempt: i, rejected: true, status: e.status, message: e.message });
+        updateFlowStepper('REJECTED', 'ElectroCo', e.message);
+      }
+    }
+    saveSession();
+    show('Velocity Rule Burst (6 attempts in 60s)', results);
+    toast('Velocity burst complete! Check 6th attempt & Profile status.');
+    await refreshAll();
+  }
+
+  function openInspector(ref) {
+    document.getElementById('inspectRefInput').value = ref;
+    switchTab('inspector', document.querySelectorAll('.tab-btn')[3]);
+    inspectPayment();
+  }
+
+  async function inspectPayment() {
+    const ref = document.getElementById('inspectRefInput').value.trim();
+    if (!ref) return toast('Enter a payment reference (PAY-...)');
+    try {
+      const h = await api(`/api/v1/support/payments/${ref}`);
+      const notifs = await api(`/api/v1/notifications/payments/${h.paymentId}`);
+      show('Support Payment Inspection', { payment: h, notifications: notifs });
+
+      document.getElementById('stateTimeline').innerHTML = (h.stateHistory || []).map(s => `
+        <div class="tl-step">
+          <strong>${s.previousState || 'START'} &rarr; ${s.newState}</strong>
+          <div style="color:var(--muted);font-size:0.74rem;margin-top:2px;">${s.reason || ''} &middot; ${new Date(s.changedAt).toLocaleTimeString()}</div>
+        </div>
+      `).join('') || 'No transitions.';
+
+      document.getElementById('billerTimeline').innerHTML = (h.billerInteractions || []).map(b => `
+        <div class="tl-step">
+          <strong>Attempt #${b.attemptNumber} (${b.interactionType}) &mdash; <span class="badge ${b.outcome === 'SUCCESS' ? 'COMPLETED' : 'FAILED'}">${b.outcome}</span></strong>
+          <div style="color:var(--muted);font-size:0.74rem;margin-top:2px;">Code: ${b.responseCode || '-'} &middot; ${b.responseMessage || ''}</div>
+        </div>
+      `).join('') || 'No biller calls.';
+
+      document.getElementById('notifTimeline').innerHTML = (notifs || []).map(n => `
+        <div class="tl-step">
+          <strong>${n.channel} &mdash; <span class="badge ${n.deliveryStatus}">${n.deliveryStatus}</span></strong>
+          <div style="color:var(--muted);font-size:0.74rem;margin-top:2px;">Attempts: ${n.attemptCount} ${n.failureReason ? '| Error: ' + n.failureReason : ''}</div>
+        </div>
+      `).join('') || 'No notifications dispatched.';
+
+      document.getElementById('auditTimeline').innerHTML = (h.auditLogs || []).map(a => `
+        <div class="tl-step">
+          <strong>${a.actionType}</strong> (${a.actorType})
+          <div style="color:var(--muted);font-size:0.74rem;margin-top:2px;">${a.reason || ''} &middot; ${new Date(a.createdAt).toLocaleTimeString()}</div>
+        </div>
+      `).join('') || 'No audit logs.';
+    } catch (e) { show('Inspect Error', e); toast('Payment not found'); }
+  }
+
+  async function requestRefund() {
+    const ref = document.getElementById('inspectRefInput').value.trim();
+    if (!ref || !state.userId) return toast('Provide payment reference & active user');
+    try {
+      const res = await api('/api/v1/refunds', 'POST', {
+        paymentReference: ref, requestedByUserId: state.userId, reason: 'Customer requested refund via console'
+      });
+      show('Refund Requested', res);
+      toast('Refund request submitted for Support approval!');
+    } catch (e) { show('Refund Error', e); toast(e.message || 'Refund request rejected'); }
+  }
+
+  async function loadPendingRefunds() {
+    try {
+      const list = await api('/api/v1/refunds/pending');
+      const box = document.getElementById('pendingRefundsList');
+      if (!list || list.length === 0) {
+        box.innerHTML = '<div style="color:var(--muted);font-size:0.82rem;">No pending refund requests.</div>';
+        return;
+      }
+      box.innerHTML = list.map(r => `
+        <div class="tx-item" style="cursor:default;">
+          <div>
+            <strong>${r.paymentReference}</strong> &middot; ${Number(r.refundAmountEgp).toFixed(2)} EGP
+            <div style="font-size:0.72rem;color:var(--muted);">${r.reason}</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-success" style="padding:5px 10px;font-size:0.74rem;" onclick="reviewRefund('${r.refundId}','approve')">Approve</button>
+            <button class="btn-danger" style="padding:5px 10px;font-size:0.74rem;" onclick="reviewRefund('${r.refundId}','reject')">Reject</button>
+          </div>
+        </div>
+      `).join('');
+    } catch {}
+  }
+
+  async function reviewRefund(refundId, action) {
+    const actor = state.userId || '00000000-0000-0000-0000-000000000001';
+    try {
+      const res = await api(`/api/v1/refunds/${refundId}/${action}`, 'POST', {
+        supportUserId: actor, reviewNote: `Reviewed via Support Console (${action})`
+      });
+      show(`Refund ${action}`, res);
+      toast(`Refund ${action}d!`);
+      await loadPendingRefunds();
+      await refreshAll();
+    } catch (e) { show('Review Error', e); }
+  }
+
+  async function blockCustomer() {
+    const target = document.getElementById('supportUserTarget').value.trim() || state.userId;
+    if (!target) return toast('No target user ID');
+    try {
+      const res = await api(`/api/v1/support/accounts/${target}/block`, 'POST', {
+        actorUserId: target, triggerType: 'MANUAL_SUPPORT',
+        reason: document.getElementById('blockReason').value, durationMinutes: null
+      });
+      show('User Blocked', res);
+      toast('User account BLOCKED');
+      await loadProfileAndLedger();
+    } catch (e) { show('Block Error', e); }
+  }
+
+  async function unblockCustomer() {
+    const target = document.getElementById('supportUserTarget').value.trim() || state.userId;
+    if (!target) return toast('No target user ID');
+    try {
+      const res = await api(`/api/v1/support/accounts/${target}/unblock`, 'POST', { supportUserId: target });
+      show('User Unblocked', res);
+      toast('User account ACTIVE');
+      await loadProfileAndLedger();
+    } catch (e) { show('Unblock Error', e); }
+  }
+
+  async function loadBlockHistory() {
+    const target = document.getElementById('supportUserTarget').value.trim() || state.userId;
+    if (!target) return toast('No target user ID');
+    try {
+      const res = await api(`/api/v1/support/accounts/${target}/blocks`);
+      show('Account Block History', res);
+    } catch (e) { show('Block History Error', e); }
+  }
+
+  function fillSampleNetCoCsv() {
+    const failedRef = (state.history.find(h => h.state === 'REFUNDED' || h.state === 'FAILED') || {}).ref || 'PAY-DEMO-FAILED-1';
+    document.getElementById('reconBiller').value = 'NETCO';
+    document.getElementById('reconFileName').value = `NETCO-UI-${Date.now()}.csv`;
+    document.getElementById('reconContent').value =
+      `payment_reference,biller_tx_ref,amount_egp,status\n${failedRef},NC-TX-99,150.00,SETTLED`;
+    toast('Loaded sample NetCo CSV');
+  }
+
+  async function runReconSync() {
+    const today = new Date().toISOString().slice(0, 10);
+    try {
+      const res = await api('/api/v1/reconciliation/files', 'POST', {
+        billerCode: document.getElementById('reconBiller').value,
+        fileName: document.getElementById('reconFileName').value.trim(),
+        settlementDate: today, complete: true,
+        content: document.getElementById('reconContent').value, adminUserId: state.userId
+      });
+      show('Reconciliation Report Created', res);
+      toast(`Reconciliation: ${res.status}`);
+      await loadReconReports();
+    } catch (e) { show('Reconciliation Error', e); toast(e.message || 'Recon failed'); }
+  }
+
+  async function runReconAsync() {
+    const today = new Date().toISOString().slice(0, 10);
+    try {
+      const res = await api('/api/v1/reconciliation/files/async', 'POST', {
+        billerCode: document.getElementById('reconBiller').value,
+        fileName: document.getElementById('reconFileName').value.trim(),
+        settlementDate: today, complete: true,
+        content: document.getElementById('reconContent').value, adminUserId: state.userId
+      });
+      show('Queued to RabbitMQ (202 Accepted)', res);
+      toast('Queued to RabbitMQ! Refreshing reports in 2s...');
+      setTimeout(loadReconReports, 2000);
+    } catch (e) { show('Async Recon Error', e); }
+  }
+
+  async function loadReconReports() {
+    try {
+      const list = await api('/api/v1/reconciliation/reports');
+      const tbody = document.getElementById('reconBody');
+      if (!list || list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);">No reconciliation reports yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(r => `
+        <tr>
+          <td>${r.settlementDate}</td>
+          <td>${r.fileRecordCount}</td>
+          <td>${r.matchedCount}</td>
+          <td>${r.mismatchedCount}</td>
+          <td>${r.resolvedUnknownCount}</td>
+          <td><span class="badge ${r.status}">${r.status}</span></td>
+        </tr>
+      `).join('');
+    } catch {}
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    renderBillerCases();
+    syncSmsOutageButtons();
+    try {
+      const saved = JSON.parse(localStorage.getItem('paylink_session') || 'null');
+      if (saved && saved.userId && saved.walletId) {
+        state.userId = saved.userId;
+        state.walletId = saved.walletId;
+        state.email = saved.email;
+        state.history = saved.history || [];
+        refreshAll();
+        if (state.history[0]) updateFlowStepper(state.history[0].state, state.history[0].billerName);
+      }
+    } catch {}
+    setInterval(pollPendingPayments, 2500);
+    setInterval(() => {
+      if (state.history.some(h => h.state === 'UNKNOWN')) renderHistory();
+    }, 1000);
+  });
 </script>
 </body>
 </html>

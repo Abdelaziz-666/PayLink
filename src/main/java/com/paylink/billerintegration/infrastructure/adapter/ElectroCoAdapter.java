@@ -11,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 import javax.crypto.Mac;
@@ -77,6 +78,8 @@ public class ElectroCoAdapter implements BillerAdapter {
             return new BillerInquiryResult(false, null, null, "ELC_TIMEOUT", "ElectroCo v2 inquiry timed out");
         } catch (RestClientResponseException ex) {
             return new BillerInquiryResult(false, null, null, String.valueOf(ex.getStatusCode().value()), ex.getResponseBodyAsString());
+        } catch (RestClientException ex) {
+            return new BillerInquiryResult(false, null, null, "ELC_TIMEOUT", "ElectroCo inquiry timed out");
         }
     }
 
@@ -102,6 +105,8 @@ public class ElectroCoAdapter implements BillerAdapter {
             return new BillerDispatchResult(DispatchOutcome.TIMEOUT, null, "TIMEOUT", "ElectroCo v2 timed out after " + timeoutSeconds + "s");
         } catch (RestClientResponseException ex) {
             return new BillerDispatchResult(DispatchOutcome.FAILURE, null, String.valueOf(ex.getStatusCode().value()), ex.getResponseBodyAsString());
+        } catch (RestClientException ex) {
+            return new BillerDispatchResult(DispatchOutcome.TIMEOUT, null, "TIMEOUT", "ElectroCo request timed out");
         }
     }
 
@@ -120,6 +125,8 @@ public class ElectroCoAdapter implements BillerAdapter {
             return new BillerDispatchResult(DispatchOutcome.TIMEOUT, null, "TIMEOUT", "ElectroCo v2 requery timed out");
         } catch (RestClientResponseException ex) {
             return new BillerDispatchResult(DispatchOutcome.FAILURE, null, String.valueOf(ex.getStatusCode().value()), ex.getResponseBodyAsString());
+        } catch (RestClientException ex) {
+            return new BillerDispatchResult(DispatchOutcome.TIMEOUT, null, "TIMEOUT", "ElectroCo request timed out");
         }
     }
 
@@ -183,6 +190,8 @@ public class ElectroCoAdapter implements BillerAdapter {
             return new BillerInquiryResult(false, null, null, "ELC_TIMEOUT", "ElectroCo inquiry timed out");
         } catch (RestClientResponseException ex) {
             return new BillerInquiryResult(false, null, null, String.valueOf(ex.getStatusCode().value()), ex.getResponseBodyAsString());
+        } catch (RestClientException ex) {
+            return new BillerInquiryResult(false, null, null, "ELC_TIMEOUT", "ElectroCo inquiry timed out");
         }
     }
 
@@ -215,6 +224,8 @@ public class ElectroCoAdapter implements BillerAdapter {
             return new BillerDispatchResult(DispatchOutcome.TIMEOUT, null, "TIMEOUT", "ElectroCo timed out after " + timeoutSeconds + "s");
         } catch (RestClientResponseException ex) {
             return new BillerDispatchResult(DispatchOutcome.FAILURE, null, String.valueOf(ex.getStatusCode().value()), ex.getResponseBodyAsString());
+        } catch (RestClientException ex) {
+            return new BillerDispatchResult(DispatchOutcome.TIMEOUT, null, "TIMEOUT", "ElectroCo request timed out");
         }
     }
 
@@ -234,6 +245,8 @@ public class ElectroCoAdapter implements BillerAdapter {
             return new BillerDispatchResult(DispatchOutcome.TIMEOUT, null, "TIMEOUT", "ElectroCo requery timed out");
         } catch (RestClientResponseException ex) {
             return new BillerDispatchResult(DispatchOutcome.FAILURE, null, String.valueOf(ex.getStatusCode().value()), ex.getResponseBodyAsString());
+        } catch (RestClientException ex) {
+            return new BillerDispatchResult(DispatchOutcome.TIMEOUT, null, "TIMEOUT", "ElectroCo request timed out");
         }
     }
 }
