@@ -29,6 +29,21 @@ Ensure PostgreSQL is running (`docker compose up -d db`), then run:
     ./mvnw verify          # Linux / macOS
     .\mvnw.cmd verify      # Windows PowerShell
 
+### Troubleshooting: Running the Full Test Suite Locally
+
+If `.\mvnw.cmd test` fails locally on `HC07_ReconciliationFlagsFailedInSettlementTest` or `HC08_NewBillerModifiabilityTest`, it is typically caused by local test state rather than a bug in the application:
+
+- **`HC07` (`mismatchedCount` mismatch):** Accumulated test data in the PostgreSQL Docker volume from previous runs.
+- **`HC08` (`Failed to load ApplicationContext`):** Spring `TestContext` caching / shared JVM state across test classes.
+
+Reset the database volume and run the suite with isolated forks so each test class gets a fresh JVM:
+
+```powershell
+docker compose down -v
+docker compose up -d
+.\mvnw.cmd test "-DforkCount=1" "-DreuseForks=false"
+```
+
 This executes all **97 automated tests** (including all 8 Hard Cases `HC01`–`HC08` and `NFR03` resilience) and enforces the **>= 70%** JaCoCo domain line-coverage threshold (`target/site/jacoco/index.html`).
 
 ---
